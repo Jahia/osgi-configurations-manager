@@ -26,7 +26,7 @@
         "css-loader": "^7.1.5",
         "diff": "^9.0.0",
         "i18next": "^20.6.1",
-        "monaco-editor": "0.57.0",
+        "monaco-editor": "0.58.0",
         "monaco-yaml": "^5.5.1",
         "prop-types": "^15.7.2",
         "react": "^18.3.1",
@@ -35,8 +35,8 @@
         "style-loader": "^4.0.0"
     },
     "devDependencies": {
-        "@babel/core": "^8.0.10",
-        "@babel/preset-env": "^8.0.7",
+        "@babel/core": "^8.1.4",
+        "@babel/preset-env": "^8.1.4",
         "@babel/preset-react": "^8.0.1",
         "@cyclonedx/webpack-plugin": "^5.3.3",
         "@jahia/webpack-config": "^1.0.0",
@@ -48,8 +48,8 @@
         "@types/minimatch": "^6.0.0",
         "@types/react": "^19.2.18",
         "@types/react-dom": "^19.2.5",
-        "@typescript-eslint/eslint-plugin": "^8.72.1",
-        "@typescript-eslint/parser": "^8.72.1",
+        "@typescript-eslint/eslint-plugin": "^8.74.0",
+        "@typescript-eslint/parser": "^8.74.0",
         "babel-jest": "^30.5.2",
         "babel-loader": "^10.1.1",
         "clean-webpack-plugin": "^4.0.0",
@@ -63,7 +63,7 @@
         "ts-jest": "^29.4.15",
         "ts-loader": "^9.6.2",
         "typescript": "^6.0.3",
-        "webpack": "^5.112.2",
+        "webpack": "^5.113.0",
         "webpack-cli": "^7.3.1"
     },
     "resolutions": {
