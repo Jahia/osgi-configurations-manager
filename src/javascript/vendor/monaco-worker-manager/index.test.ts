@@ -89,5 +89,4 @@ describe('monaco-worker-manager replacement', () => {
     it('is what the unit tests resolve monaco-worker-manager to', async () => {
         expect(await import('monaco-worker-manager')).toBe(await import('./index'));
     });
-    // vite.config.test.ts checks the aliases of the build.
 });
