@@ -7,7 +7,7 @@ const JSON_POST_HEADERS = { 'Content-Type': 'application/json', 'X-Requested-Wit
 
 interface OsgiFile {
     name: string;
-    configState?: 'MODULE' | 'MODULE_DEFAULT' | 'USER';
+    configState?: OsgiConfigState;
     [key: string]: any;
 }
 
@@ -54,8 +54,10 @@ interface OsgiFileData {
     properties?: any;
     pid?: string;
     metatype?: OsgiMetatypeDefinition;
-    configState?: 'MODULE' | 'MODULE_DEFAULT' | 'USER';
+    configState?: OsgiConfigState;
 }
+
+export type OsgiConfigState = 'MODULE' | 'MODULE_DEFAULT' | 'USER';
 
 export type OsgiUsageKind = 'BOUND' | 'COMPONENT' | 'MANAGED_SERVICE' | 'MANAGED_SERVICE_FACTORY' | 'METATYPE';
 

@@ -6,30 +6,33 @@
         "target": "es5",
         "jsx": "react",
         "lib": [
-            "es6",
-            "dom"
+            "es2022",
+            "dom",
+            "dom.iterable"
         ],
         "moduleResolution": "node",
         // TypeScript 6 deprecates moduleResolution=node10 (what "node" maps to) and
-        // target=es5, and errors on them unless this is set. Both are kept deliberately:
-        // raising the target would change the emitted bundle and the browser baseline the
-        // module ships against, which is a separate, deliberate decision. Revisit before
-        // TypeScript 7, where the options stop functioning altogether.
+        // target=es5, and errors on them unless this is set. tsc emits nothing (Vite compiles,
+        // and sets the browser baseline), so the target only changes what the type check
+        // accepts. Revisit before TypeScript 7, where the options stop functioning altogether.
         "ignoreDeprecations": "6.0",
+        // tsc only checks the types, and Vite compiles: accept Set and Map iterations under es5.
+        "downlevelIteration": true,
         "forceConsistentCasingInFileNames": true,
         "noImplicitReturns": true,
         "noImplicitThis": true,
-        "noImplicitAny": false,
-        "strictNullChecks": false,
+        "strict": true,
         "noUnusedLocals": true,
         "allowSyntheticDefaultImports": true,
         "esModuleInterop": true,
         "allowJs": true,
         // The globals of the unit tests: describe, it, expect and vi.
         "types": ["vitest/globals"],
-        // moduleResolution node10 ignores "exports", the only entry @jahia/ui-extender 2 declares.
+        // moduleResolution node10 ignores "exports", the only types entry of @jahia/ui-extender 2 and
+        // of monaco-editor 0.57 (its "typings" names a file it does not ship).
         "paths": {
-            "@jahia/ui-extender": ["./node_modules/@jahia/ui-extender/dist/index.d.ts"]
+            "@jahia/ui-extender": ["./node_modules/@jahia/ui-extender/dist/index.d.ts"],
+            "monaco-editor": ["./node_modules/monaco-editor/esm/vs/index.d.ts"]
         }
     },
     // With allowJs and no "include", every .js under the project joins the program tsc
@@ -45,6 +48,7 @@
         "dist",
         "vite.config.ts",
         "vitest.config.ts",
-        "jsxRuntime.test.ts"
+        "jsxRuntime.test.ts",
+        "vite.config.test.ts"
     ]
 }

@@ -8,13 +8,13 @@ const fromRoot = (path: string) => fileURLToPath(new URL(path, import.meta.url))
 
 // monaco-yaml's monaco-worker-manager 2.0.1 does not work with Monaco 0.55+: its worker
 // import fails the build and its createWebWorker call silently loses the YAML service.
-// See src/javascript/vendor/monaco-worker-manager/index.js.
+// See src/javascript/vendor/monaco-worker-manager/index.ts.
 export const alias: Alias[] = [
-    {find: /^monaco-worker-manager$/, replacement: fromRoot('./src/javascript/vendor/monaco-worker-manager/index.js')},
-    {find: /^monaco-worker-manager\/worker$/, replacement: fromRoot('./src/javascript/vendor/monaco-worker-manager/worker.js')}
+    {find: /^monaco-worker-manager$/, replacement: fromRoot('./src/javascript/vendor/monaco-worker-manager/index.ts')},
+    {find: /^monaco-worker-manager\/worker$/, replacement: fromRoot('./src/javascript/vendor/monaco-worker-manager/worker.ts')}
 ];
 
-// The Monaco workers that utils/monacoWorkers.js starts by their fixed URL, as classic workers.
+// The Monaco workers that utils/monacoWorkers.ts starts by their fixed URL, as classic workers.
 const workers = {
     'yaml.worker': fromRoot('./node_modules/monaco-yaml/yaml.worker.js'),
     'editor.worker': fromRoot('./node_modules/monaco-editor/esm/vs/editor/editor.worker.js')
@@ -67,7 +67,7 @@ export default defineConfig({
     plugins: [
         jahiaFederationPlugin({
             exposes: {
-                './init': './src/javascript/init.js'
+                './init': './src/javascript/init.ts'
             }
         }),
         sbom({specVersion: '1.4', rootComponentType: 'library', outDir: 'bom'}),

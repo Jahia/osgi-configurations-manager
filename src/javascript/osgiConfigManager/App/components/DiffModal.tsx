@@ -3,7 +3,6 @@ import { Button, Typography, Paper, Close, Visibility, Hidden } from '@jahia/moo
 import { diffLines, Change } from 'diff';
 import { useTranslation } from 'react-i18next';
 import { useDialogA11y } from '../hooks/useDialogA11y';
-// @ts-ignore - plain JS module
 import { languageOfFile, maskSecrets, secretKeyTester } from '../utils/secretMask';
 // @ts-ignore - plain JS module
 import { VISUALLY_HIDDEN_STYLE as HIDDEN_STYLE } from './AppChrome';

@@ -72,7 +72,7 @@ final class ConfigArchive {
     private static final ObjectMapper MAPPER = new ObjectMapper();
     /** An encrypted value as the manager writes it: no space and no parenthesis inside. */
     private static final Pattern ENVELOPE = Pattern.compile("ENC\\(([^()\\s]+)\\)");
-    /** secretMask.js's rule for a name that looks like a secret, so that both sides agree. */
+    /** secretMask.ts's rule for a name that looks like a secret, so that both sides agree. */
     private static final Pattern SECRET_NAME =
             Pattern.compile("pass(?:word|wd|phrase)|secret|token|credential|api[._-]?key|private[._-]?key", Pattern.CASE_INSENSITIVE);
     /** Keys the framework adds to a configuration, which no Metatype declares. */

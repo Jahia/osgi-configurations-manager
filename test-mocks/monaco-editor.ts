@@ -1,5 +1,5 @@
 // S42 (G25) prerequisite: a jsdom-safe stand-in for `monaco-editor`. The real editor cannot run
-// in jsdom, so we expose just enough of the API surface that MonacoEditor.jsx mounts and round-trips
+// in jsdom, so we expose just enough of the API surface that MonacoEditor.tsx mounts and round-trips
 // content. Deep editor behaviour (syntax highlight, markers) stays in Cypress (S50).
 //
 // The most recently created editor is tracked as `__lastEditor` and a helper `__fireChange(text)`
