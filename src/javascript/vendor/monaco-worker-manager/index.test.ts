@@ -1,4 +1,9 @@
 import { createWorkerManager, setWorkerFactory } from './index';
+import { initialize as initializeWorker } from 'monaco-editor/editor/editor.worker';
+
+// The real editor worker expects a worker scope; the test checks only that the vendored worker
+// hands its factory to it.
+vi.mock('monaco-editor/editor/editor.worker', () => ({ initialize: vi.fn() }));
 
 const fakeMonaco = () => {
     const webWorker = { dispose: vi.fn(), withSyncedResources: vi.fn(() => Promise.resolve('proxy')) };
@@ -88,5 +93,17 @@ describe('monaco-worker-manager replacement', () => {
 
     it('is what the unit tests resolve monaco-worker-manager to', async () => {
         expect(await import('monaco-worker-manager')).toBe(await import('./index'));
+    });
+
+    it('is what monaco-worker-manager/worker resolves to, and starts the worker on the first message', async () => {
+        const worker = await import('monaco-worker-manager/worker');
+        expect(worker).toBe(await import('./worker'));
+
+        const create = vi.fn(() => ({}));
+        worker.initialize(create);
+        self.onmessage?.(new MessageEvent('message'));
+
+        expect(initializeWorker).toHaveBeenCalledTimes(1);
+        self.onmessage = null;
     });
 });
