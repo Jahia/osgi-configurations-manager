@@ -118,15 +118,16 @@ Three checks pass on code that is broken in the browser, and each cost real time
 - **The bundle can fail only at runtime.** Babel 8's automatic JSX runtime compiled imports of
   `react/jsx-runtime`, which Jahia's app-shell does not share, so the build succeeded and the app
   died on first render. React version was irrelevant — the subpath is simply not shared.
-  `babel.config.js` pins `runtime: 'classic'` and `babel-config.test.js` guards it.
+  `vite.config.ts` pins the classic runtime for the bundle and fails the build when a source file
+  imports `react/jsx-runtime`; `babel.config.cjs` pins it for Jest; `babel-config.test.js` guards
+  both.
 - **A long e2e run means failures, not a hang.** This suite takes ~10 minutes. Failures cost
   retries, screenshots and videos, so a broken run stretches to 20-45. Do not read 20 minutes as
   "stuck"; read it as "specs are failing".
 
-Related trap: **a config change with no effect usually means a second config is winning.** The
-webpack rule used to declare inline `babel-loader` options that shadowed `babel.config.js`
-entirely. When an edit provably changes nothing, compare the built artefact against `main` before
-theorising — `unzip -p <jar> <chunk>` settled it in one command.
+Related trap: **a config change with no effect usually means a second config is winning.** Under
+webpack, an inline `babel-loader` rule shadowed `babel.config.js` entirely. When an edit provably
+changes nothing, compare the built artefact against `main` before theorising — `unzip -p <jar> <chunk>` settled it in one command.
 
 ## Mutating requests
 

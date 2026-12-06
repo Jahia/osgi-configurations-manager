@@ -7,6 +7,12 @@ adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
 ## [Unreleased]
 
+### Changed
+
+- **Breaking: the module needs app-shell 4.0 or later.** Vite builds the user interface as an
+  app-shell 4 remote, in place of webpack. Jahia does not start the module while an older
+  app-shell is installed.
+
 ### Fixed
 
 - **The "Used by" line shows component names and versions as they are.** A name containing `&` or

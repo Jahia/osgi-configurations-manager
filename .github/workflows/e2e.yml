@@ -26,7 +26,7 @@ jobs:
           cache: maven
 
       # Node 22, not the 20.9.0 that ci.yml uses. That pin mirrors <nodeVersion> in pom.xml so
-      # the module's webpack build and its Jest run agree, and it stays correct there — the
+      # the module's Vite build and its Jest run agree, and it stays correct there — the
       # bundle is still built by frontend-maven-plugin with its own pinned node, below.
       # tests/ is a separate project with its own manifest, and its dependencies need newer:
       # @babel/core 8 declares engines ^22.18.0 || >=24.11.0, so installing it under 20.9.0

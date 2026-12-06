@@ -1,5 +1,5 @@
+import fs from 'fs';
 import path from 'path';
-import webpackConfig from '../../../../webpack.config';
 import { createWorkerManager, setWorkerFactory } from './index';
 
 const fakeMonaco = () => {
@@ -88,10 +88,11 @@ describe('monaco-worker-manager replacement', () => {
         }
     });
 
-    it('is what webpack resolves monaco-worker-manager to', () => {
-        const { alias } = webpackConfig({}, { mode: 'production' }).resolve;
+    it('is what Vite resolves monaco-worker-manager to', () => {
+        // vite.config.ts is TypeScript ESM, which Jest cannot load: read its alias lines instead.
+        const viteConfig = fs.readFileSync(path.resolve(__dirname, '../../../../vite.config.ts'), 'utf8');
 
-        expect(alias['monaco-worker-manager$']).toBe(path.resolve(__dirname, 'index.js'));
-        expect(alias['monaco-worker-manager/worker$']).toBe(path.resolve(__dirname, 'worker.js'));
+        expect(viteConfig).toContain("find: /^monaco-worker-manager$/, replacement: fromRoot('./src/javascript/vendor/monaco-worker-manager/index.js')");
+        expect(viteConfig).toContain("find: /^monaco-worker-manager\\/worker$/, replacement: fromRoot('./src/javascript/vendor/monaco-worker-manager/worker.js')");
     });
 });

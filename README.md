@@ -444,6 +444,8 @@ this manager runs.
   interface needs the Moonstone library a recent jcontent provides, and an older one crashed it
   (React error #130).
 - **graphql-dxm-provider**, the version Jahia ships is enough: 3.7.0 on 8.2.2.3 is tested.
+- **app-shell 4.0 or later.** Vite builds the user interface as an app-shell 4 remote. The module
+  declares this dependency, so Jahia does not start it while an older app-shell is installed.
 
 ## Installation
 

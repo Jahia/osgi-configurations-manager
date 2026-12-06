@@ -30,7 +30,4 @@ export const loadBundledTranslations = async (i18n = i18next, importLocale = def
     }));
 };
 
-const defaultImportLocale = language => import(
-    /* webpackChunkName: "locale-[request]" */
-    `../main/resources/javascript/locales/${language}.json`
-);
+const defaultImportLocale = language => import(`../main/resources/javascript/locales/${language}.json`);
