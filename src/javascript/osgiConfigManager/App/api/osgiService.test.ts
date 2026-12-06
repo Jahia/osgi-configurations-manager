@@ -65,7 +65,7 @@ describe('osgiService response mapping', () => {
     });
 
     it.each([
-        ['save', () => osgiService.save({ action: 'save', filename: 'a.cfg', rawContent: '' }), { save: true }, 'saved'],
+        ['save', () => osgiService.save({ filename: 'a.cfg', rawContent: '' }), { save: true }, 'saved'],
         ['toggle', () => osgiService.toggle('a.cfg'), { toggle: true }, 'toggled'],
         ['delete', () => osgiService.delete('a.cfg'), { delete: true }, 'deleted'],
         ['markAsDefault', () => osgiService.markAsDefault('a.cfg'), { markAsDefault: true }, 'updated'],

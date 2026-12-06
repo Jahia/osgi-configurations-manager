@@ -124,7 +124,6 @@ describe('useOsgiConfigs', () => {
         });
 
         expect(osgiService.save).toHaveBeenCalledWith(expect.objectContaining({
-            action: 'save',
             filename: 'test.cfg'
         }));
     });

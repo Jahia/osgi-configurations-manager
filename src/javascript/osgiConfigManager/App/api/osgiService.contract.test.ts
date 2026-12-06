@@ -30,7 +30,7 @@ describe('osgiService request contract', () => {
         ['getAvailableMetatypes', () => osgiService.getAvailableMetatypes(), 'query', {}],
         ['getBundleUsage', () => osgiService.getBundleUsage('conf.cfg'), 'query', { name: 'conf.cfg' }],
         ['getPreference', () => osgiService.getPreference('osgiEditorMode'), 'query', { key: 'osgiEditorMode' }],
-        ['save', () => osgiService.save({ action: 'save', filename: 'conf.cfg', rawContent: 'a = 1\n' }),
+        ['save', () => osgiService.save({ filename: 'conf.cfg', rawContent: 'a = 1\n' }),
             'mutation', { name: 'conf.cfg', rawContent: 'a = 1\n' }],
         ['toggle', () => osgiService.toggle('conf.cfg'), 'mutation', { name: 'conf.cfg' }],
         ['delete', () => osgiService.delete('conf.cfg'), 'mutation', { name: 'conf.cfg' }],
@@ -55,7 +55,7 @@ describe('osgiService request contract', () => {
     });
 
     it('never splices a caller value into the query text', async () => {
-        await osgiService.save({ action: 'save', filename: 'x"){evil}', rawContent: '"}}' });
+        await osgiService.save({ filename: 'x"){evil}', rawContent: '"}}' });
 
         expect(lastRequest().body.query).not.toContain('evil');
     });

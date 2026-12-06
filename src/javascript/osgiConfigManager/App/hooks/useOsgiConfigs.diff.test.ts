@@ -131,7 +131,7 @@ describe('useOsgiConfigs - review-before-save diff', () => {
         });
 
         expect(osgiService.save).toHaveBeenCalledWith(
-            expect.objectContaining({ action: 'save', filename: 'test.cfg', rawContent: 'a = 2\n' })
+            expect.objectContaining({ filename: 'test.cfg', rawContent: 'a = 2\n' })
         );
         expect(result.current.diffConfig.isOpen).toBe(false);
     });

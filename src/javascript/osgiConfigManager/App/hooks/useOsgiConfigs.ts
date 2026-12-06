@@ -468,7 +468,6 @@ export const useOsgiConfigs = () => {
         setIsSaving(true);
         try {
             await osgiService.save({
-                action: 'save',
                 filename: selectedFile.name,
                 rawContent: finalContent
             });

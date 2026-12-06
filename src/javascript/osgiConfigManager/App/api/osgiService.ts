@@ -324,7 +324,7 @@ export const osgiService = {
         return { metatypes: parseJson(availableMetatypes) ?? [] };
     },
 
-    save: async (payload: { action?: 'save'; filename: string; rawContent: string }): Promise<OsgiServiceResponse> => {
+    save: async (payload: { filename: string; rawContent: string }): Promise<OsgiServiceResponse> => {
         await request(SAVE, { name: payload.filename, rawContent: payload.rawContent });
         return { status: 'saved' };
     },

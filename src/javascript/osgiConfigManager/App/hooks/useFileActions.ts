@@ -221,7 +221,7 @@ export const useFileActions = ({
                 const content = e.target?.result as string;
 
                 try {
-                    await osgiService.save({ action: 'save', filename, rawContent: content });
+                    await osgiService.save({ filename, rawContent: content });
 
                     // Lower-cased: on a case-insensitive disk, Foo.cfg is the file just saved.
                     for (const conflict of conflicts) {
