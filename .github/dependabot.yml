@@ -63,23 +63,6 @@ updates:
       # oxc compiles JSX with the classic runtime, pinned in vite.config.ts (bundle) and
       # vitest.config.ts (unit tests), and jsxRuntime.test.ts keeps it that way.
 
-      # ESLint 9 made flat config the default and 10 removed .eslintrc support entirely
-      # ("ESLint couldn't find an eslint.config.* file"). This project lints with .eslintrc.json,
-      # and @jahia/eslint-config still ships eslintrc-style rules. Lift once that config offers a
-      # flat-config entry point and this repo migrates.
-      - dependency-name: "eslint"
-        versions: [">=9"]
-
-      # eslint-plugin-react-hooks 6 exports a flat-config structure that ESLint 8's eslintrc loader
-      # cannot read at all — it dies with "TypeError: Converting circular structure to JSON" on
-      # configs['flat/recommended'], so nothing lints. Version 7 loads but adds set-state-in-effect,
-      # preserve-manual-memoization and refs, which surface 7 real findings in Dialogs.jsx,
-      # CfgMetatypePropertyDialog, MonacoEditor and useOsgiConfigs — worth a focused pass rather
-      # than being rushed through or silenced inside a dependency bump. 4.6.2 is the last version
-      # this repo can load; lift the line together with the ESLint 9 / flat-config migration.
-      - dependency-name: "eslint-plugin-react-hooks"
-        versions: [">=5"]
-
   # Cypress end-to-end suite, which has its own manifest.
   - package-ecosystem: "npm"
     directory: "/tests"

@@ -54,6 +54,7 @@
         "target",
         "dist",
         "vite.config.ts",
+        "oxlint.config.ts",
         "vitest.config.ts",
         "jsxRuntime.test.ts",
         "vite.config.test.ts"
