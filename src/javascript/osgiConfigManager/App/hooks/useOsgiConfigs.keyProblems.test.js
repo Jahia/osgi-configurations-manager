@@ -2,13 +2,13 @@ import { renderHook, act } from '@testing-library/react-hooks';
 import { useOsgiConfigs } from './useOsgiConfigs';
 import { osgiService } from '../api/osgiService';
 
-const mockToastError = jest.fn(() => 7);
-const mockDismiss = jest.fn();
-jest.mock('../api/osgiService');
-jest.mock('./useToast', () => ({
-    useToast: () => ({ success: jest.fn(), error: mockToastError, warning: jest.fn(), dismiss: mockDismiss })
+const mockToastError = vi.fn(() => 7);
+const mockDismiss = vi.fn();
+vi.mock('../api/osgiService');
+vi.mock('./useToast', () => ({
+    useToast: () => ({ success: vi.fn(), error: mockToastError, warning: vi.fn(), dismiss: mockDismiss })
 }));
-jest.mock('react-i18next', () => ({
+vi.mock('react-i18next', () => ({
     useTranslation: () => ({ t: (key, options) => (options && options.count !== undefined ? `${key}:${options.count}` : key) })
 }));
 
@@ -22,7 +22,7 @@ describe('useOsgiConfigs - keys that cannot be saved', () => {
     const mountVisual = async () => {
         const hook = renderHook(() => useOsgiConfigs());
         await act(async () => {
-            jest.advanceTimersByTime(500);
+            vi.advanceTimersByTime(500);
             await Promise.resolve();
             await Promise.resolve();
         });
@@ -36,8 +36,8 @@ describe('useOsgiConfigs - keys that cannot be saved', () => {
     };
 
     beforeEach(() => {
-        jest.clearAllMocks();
-        jest.useFakeTimers();
+        vi.clearAllMocks();
+        vi.useFakeTimers();
         osgiService.getPreference.mockImplementation(name => Promise.resolve(name === 'osgiEditorMode' ? { value: 'visual' } : {}));
         osgiService.setPreference.mockResolvedValue({});
         osgiService.decrypt.mockResolvedValue({});
@@ -48,7 +48,7 @@ describe('useOsgiConfigs - keys that cannot be saved', () => {
     });
 
     afterEach(() => {
-        jest.useRealTimers();
+        vi.useRealTimers();
     });
 
     it('refuses a duplicate key, case aside, without the review dialog, and asks for the focus', async () => {
@@ -70,7 +70,7 @@ describe('useOsgiConfigs - keys that cannot be saved', () => {
         expect(result.current.keyProblemsFocusRequest).toBe(1);
 
         act(() => {
-            jest.advanceTimersByTime(200);
+            vi.advanceTimersByTime(200);
         });
         expect(mockToastError).toHaveBeenCalledWith('editor.validation.saveSummary:2');
     });
@@ -85,7 +85,7 @@ describe('useOsgiConfigs - keys that cannot be saved', () => {
             await result.current.handleSave();
         });
         act(() => {
-            jest.advanceTimersByTime(200);
+            vi.advanceTimersByTime(200);
         });
         expect(osgiService.save).not.toHaveBeenCalled();
         expect(mockToastError).toHaveBeenCalledWith('editor.validation.saveSummary:1');

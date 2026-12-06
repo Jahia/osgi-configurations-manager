@@ -2,27 +2,27 @@ import React from 'react';
 import {render, screen, fireEvent} from '@testing-library/react';
 import {CfgEditor, matchesCfgFilter} from './CfgEditor';
 
-jest.mock('react-i18next', () => ({
+vi.mock('react-i18next', () => ({
     useTranslation: () => ({t: key => key})
 }));
 
-jest.mock('./CfgMetatypePropertyDialog', () => ({
+vi.mock('./CfgMetatypePropertyDialog', () => ({
     CfgMetatypeInfoTooltip: () => null,
     CfgMetatypePropertyDialog: () => null
 }));
 
 describe('CfgEditor', () => {
     const baseProps = {
-        handlePropUpdate: jest.fn(),
-        handleDeleteProperty: jest.fn(),
-        handleAddCfgEntry: jest.fn(),
-        handleReorder: jest.fn(),
-        setModalConfig: jest.fn(),
-        handleToggleEncryption: jest.fn(),
-        handleToggleComments: jest.fn(),
-        setShowComments: jest.fn(),
-        handleToggleEmptyLines: jest.fn(),
-        setShowEmptyLines: jest.fn(),
+        handlePropUpdate: vi.fn(),
+        handleDeleteProperty: vi.fn(),
+        handleAddCfgEntry: vi.fn(),
+        handleReorder: vi.fn(),
+        setModalConfig: vi.fn(),
+        handleToggleEncryption: vi.fn(),
+        handleToggleComments: vi.fn(),
+        setShowComments: vi.fn(),
+        handleToggleEmptyLines: vi.fn(),
+        setShowEmptyLines: vi.fn(),
         metatypeDefinition: null
     };
 
@@ -89,7 +89,7 @@ describe('CfgEditor', () => {
         );
 
         it('exposes a focusable handle per row', () => {
-            const {container} = renderRows(jest.fn());
+            const {container} = renderRows(vi.fn());
 
             threeRows.forEach((_, index) => {
                 const handle = container.querySelector(`[data-cy="cfg-reorder-${index}"]`);
@@ -100,7 +100,7 @@ describe('CfgEditor', () => {
         });
 
         it('moves a row up on Arrow Up and down on Arrow Down', () => {
-            const handleReorder = jest.fn();
+            const handleReorder = vi.fn();
             const {container} = renderRows(handleReorder);
 
             fireEvent.keyDown(container.querySelector('[data-cy="cfg-reorder-1"]'), {key: 'ArrowUp'});
@@ -112,7 +112,7 @@ describe('CfgEditor', () => {
         });
 
         it('does not move past either end of the list', () => {
-            const handleReorder = jest.fn();
+            const handleReorder = vi.fn();
             const {container} = renderRows(handleReorder);
 
             fireEvent.keyDown(container.querySelector('[data-cy="cfg-reorder-0"]'), {key: 'ArrowUp'});
@@ -122,7 +122,7 @@ describe('CfgEditor', () => {
         });
 
         it('ignores other keys', () => {
-            const handleReorder = jest.fn();
+            const handleReorder = vi.fn();
             const {container} = renderRows(handleReorder);
 
             fireEvent.keyDown(container.querySelector('[data-cy="cfg-reorder-1"]'), {key: 'Enter'});
@@ -155,7 +155,7 @@ describe('CfgEditor', () => {
         });
 
         it('reorders on a drop that started from the handle, and ignores a drag started elsewhere', () => {
-            const handleReorder = jest.fn();
+            const handleReorder = vi.fn();
             const {container} = render(<CfgEditor {...baseProps} handleReorder={handleReorder} entries={entries} visualFormattingControlsEnabled showComments showEmptyLines/>);
             const dataTransfer = {effectAllowed: '', dropEffect: ''};
             const row0 = container.querySelector('[data-cy="cfg-row-0"]');

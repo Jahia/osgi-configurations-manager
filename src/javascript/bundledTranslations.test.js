@@ -2,12 +2,12 @@ import { BUNDLED_LANGUAGES, NAMESPACE, loadBundledTranslations } from './bundled
 import fs from 'fs';
 import en from '../main/resources/javascript/locales/en.json';
 
-const fakeI18n = language => ({ language, resolvedLanguage: undefined, addResourceBundle: jest.fn() });
+const fakeI18n = language => ({ language, resolvedLanguage: undefined, addResourceBundle: vi.fn() });
 
 describe('loadBundledTranslations', () => {
     it('adds the translations of this build over the ones Jahia fetched, for the language and English', async () => {
         const i18n = fakeI18n('fr-FR');
-        const importLocale = jest.fn(language => Promise.resolve({ default: { language } }));
+        const importLocale = vi.fn(language => Promise.resolve({ default: { language } }));
 
         await loadBundledTranslations(i18n, importLocale);
 
@@ -19,7 +19,7 @@ describe('loadBundledTranslations', () => {
 
     it('loads English only for English, or for a language the module does not ship', async () => {
         for (const language of ['en', 'ja']) {
-            const importLocale = jest.fn(() => Promise.resolve({}));
+            const importLocale = vi.fn(() => Promise.resolve({}));
             await loadBundledTranslations(fakeI18n(language), importLocale);
             expect(importLocale.mock.calls).toEqual([['en']]);
         }
@@ -27,7 +27,7 @@ describe('loadBundledTranslations', () => {
 
     it('keeps what Jahia fetched when a chunk fails to load', async () => {
         const i18n = fakeI18n('de');
-        const warn = jest.spyOn(console, 'warn').mockImplementation(() => {});
+        const warn = vi.spyOn(console, 'warn').mockImplementation(() => {});
         const importLocale = language => (language === 'de' ? Promise.reject(new Error('offline')) : Promise.resolve({}));
 
         await expect(loadBundledTranslations(i18n, importLocale)).resolves.toBeUndefined();

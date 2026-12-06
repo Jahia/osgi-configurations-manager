@@ -4,7 +4,7 @@
 const listeners = [];
 let tabFocus = false;
 
-const TabFocus = {
+export const TabFocus = {
     getTabFocusMode: () => tabFocus,
     setTabFocusMode: (value) => {
         tabFocus = value;
@@ -18,5 +18,3 @@ const TabFocus = {
         } };
     }
 };
-
-module.exports = { TabFocus };

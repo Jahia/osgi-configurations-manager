@@ -1,7 +1,7 @@
 import React from 'react';
 import { render, fireEvent, waitFor, act } from '@testing-library/react';
-import * as monaco from 'monaco-editor'; // resolves to jest-mocks/monaco-editor.js
-import { TabFocus } from 'monaco-editor/editor/browser/config/tabFocus.js'; // jest-mocks/monaco-tabFocus.js
+import * as monaco from 'monaco-editor'; // resolves to test-mocks/monaco-editor.js
+import { TabFocus } from 'monaco-editor/editor/browser/config/tabFocus.js'; // test-mocks/monaco-tabFocus.js
 import { MonacoEditor } from './MonacoEditor';
 import { osgiService } from '../api/osgiService';
 import { forgetKnownPlaintexts, lookupKnownPlaintext, rememberPlaintext } from '../utils/cryptoTree';
@@ -11,33 +11,36 @@ import { createWorkerManager } from '../../../vendor/monaco-worker-manager';
 // and its change listener wires back to onChange. Deep Monaco behaviour (highlighting, markers,
 // Visual<->Raw preservation in a real browser) is asserted by Cypress (S50).
 
-jest.mock('react-i18next', () => ({
+vi.mock('react-i18next', () => ({
     useTranslation: () => ({ t: (key) => key })
 }));
 
-jest.mock('../api/osgiService');
+vi.mock('../api/osgiService');
 
-const mockToast = { error: jest.fn(), warning: jest.fn(), success: jest.fn() };
-jest.mock('../hooks/useToast', () => ({
+const mockToast = { error: vi.fn(), warning: vi.fn(), success: vi.fn() };
+vi.mock('../hooks/useToast', () => ({
     useToast: () => mockToast
 }));
 
 // Keep moonstone + AppChrome out of the way: this test is about the editor value contract.
 // Tooltip renders only its child, so a button stays the wrapper's direct child.
-jest.mock('@jahia/moonstone', () => new Proxy({}, {
-    get: (target, name) => (name === 'Tooltip' ? ({children}) => children : (props) => <div {...props} />)
-}));
-jest.mock('./AppChrome', () => ({
+vi.mock('@jahia/moonstone', () => {
+    const Stub = (props) => <div {...props} />;
+    const names = ['Button', 'Input', 'Typography', 'Add', 'Undo', 'RotateRight', 'Code', 'Lock', 'Unlock', 'Visibility', 'Hidden', 'Check'];
+    return {...Object.fromEntries(names.map(name => [name, Stub])), Tooltip: ({children}) => children};
+});
+vi.mock('./AppChrome', () => ({
     CHROME_TOKENS: {},
-    PANEL_ACTIONS_STYLE: {}
+    PANEL_ACTIONS_STYLE: {},
+    VISUALLY_HIDDEN_STYLE: {}
 }));
 
 /** Mounts the editor on one line of raw content and returns the toolbar buttons plus edit spy. */
 const mountLine = (line) => {
-    const utils = render(<MonacoEditor value={line} language="properties" filename="secrets.cfg" onChange={jest.fn()} />);
+    const utils = render(<MonacoEditor value={line} language="properties" filename="secrets.cfg" onChange={vi.fn()} />);
     const editor = monaco.__getLastEditor();
     editor.getModel().getLineContent = () => line;
-    editor.executeEdits = jest.fn();
+    editor.executeEdits = vi.fn();
     // The moonstone Button is stubbed as a div carrying the onClick, inside the data-cy wrapper.
     const button = dataCy => utils.container.querySelector(`[data-cy="${dataCy}"] > div`);
     return { editor, encrypt: button('raw-editor-encrypt'), decrypt: button('raw-editor-decrypt') };
@@ -45,17 +48,17 @@ const mountLine = (line) => {
 
 describe('MonacoEditor', () => {
     beforeEach(() => {
-        jest.clearAllMocks();
+        vi.clearAllMocks();
         forgetKnownPlaintexts();
     });
 
     it('passes the raw content into the editor on mount', () => {
-        render(<MonacoEditor value="alpha.key = alpha value" language="properties" onChange={jest.fn()} />);
+        render(<MonacoEditor value="alpha.key = alpha value" language="properties" onChange={vi.fn()} />);
         expect(monaco.__getLastEditor().getValue()).toBe('alpha.key = alpha value');
     });
 
     it('propagates editor changes to onChange', () => {
-        const onChange = jest.fn();
+        const onChange = vi.fn();
         render(<MonacoEditor value="alpha.key = alpha value" language="properties" onChange={onChange} />);
 
         // simulate the user typing new content in the editor
@@ -71,12 +74,12 @@ describe('MonacoEditor', () => {
         afterEach(() => act(() => TabFocus.setTabFocusMode(false)));
 
         it('names the editor with the way to make Tab leave it', () => {
-            render(<MonacoEditor value="" language="properties" onChange={jest.fn()} />);
+            render(<MonacoEditor value="" language="properties" onChange={vi.fn()} />);
             expect(monaco.__getLastEditor().__options.ariaLabel).toBe('editor.rawEditorLabel');
         });
 
         it('switches Tab to moving the focus from the toolbar, as a pressed toggle', () => {
-            const { container } = render(<MonacoEditor value="" language="properties" onChange={jest.fn()} />);
+            const { container } = render(<MonacoEditor value="" language="properties" onChange={vi.fn()} />);
             expect(toggle(container).getAttribute('aria-pressed')).toBe('false');
             expect(toggle(container).getAttribute('variant')).toBe('ghost');
 
@@ -89,7 +92,7 @@ describe('MonacoEditor', () => {
         });
 
         it('follows the mode when Monaco changes it itself (Ctrl+M)', () => {
-            const { container } = render(<MonacoEditor value="" language="properties" onChange={jest.fn()} />);
+            const { container } = render(<MonacoEditor value="" language="properties" onChange={vi.fn()} />);
 
             act(() => TabFocus.setTabFocusMode(true));
 
@@ -174,7 +177,7 @@ describe('MonacoEditor', () => {
 
         it('masks the value of a secret, a Password attribute and nothing else', () => {
             const text = 'url = https://x\npassword = s3cret\ncredential = abc\nuser = me';
-            render(<MonacoEditor value={text} language="properties" filename="db.cfg" onChange={jest.fn()}
+            render(<MonacoEditor value={text} language="properties" filename="db.cfg" onChange={vi.fn()}
                 metatypeDefinition={{ properties: [{ id: 'credential', type: 'password' }] }} />);
 
             expect(masked()).toEqual([[2, 12, 18], [3, 14, 17]]);
@@ -182,7 +185,7 @@ describe('MonacoEditor', () => {
         });
 
         it('shows the values with the toolbar button, and masks them again', () => {
-            const { container } = render(<MonacoEditor value={'password = s3cret'} language="properties" filename="db.cfg" onChange={jest.fn()} />);
+            const { container } = render(<MonacoEditor value={'password = s3cret'} language="properties" filename="db.cfg" onChange={vi.fn()} />);
             expect(toggle(container).getAttribute('data-state')).toBe('masked');
 
             fireEvent.click(toggle(container).firstChild);
@@ -194,7 +197,7 @@ describe('MonacoEditor', () => {
         });
 
         it('follows the edits: a secret typed in the editor is masked at once', () => {
-            render(<MonacoEditor value={'url = https://x'} language="properties" filename="db.cfg" onChange={jest.fn()} />);
+            render(<MonacoEditor value={'url = https://x'} language="properties" filename="db.cfg" onChange={vi.fn()} />);
             expect(masked()).toEqual([]);
 
             monaco.__getLastEditor().__fireChange('url = https://x\ntoken = typed');
@@ -202,7 +205,7 @@ describe('MonacoEditor', () => {
         });
 
         it('masks the secrets of a YAML file too', () => {
-            render(<MonacoEditor value={'server:\n  password: s3cret'} language="yaml" filename="db.yml" onChange={jest.fn()} />);
+            render(<MonacoEditor value={'server:\n  password: s3cret'} language="yaml" filename="db.yml" onChange={vi.fn()} />);
             expect(masked()).toEqual([[2, 13, 19]]);
         });
     });
@@ -213,9 +216,9 @@ describe('MonacoEditor YAML worker', () => {
 
     beforeEach(() => {
         OriginalWorker = global.Worker;
-        global.Worker = jest.fn(function (url) {
+        global.Worker = vi.fn(function (url) {
             this.url = url;
-            this.postMessage = jest.fn();
+            this.postMessage = vi.fn();
         });
     });
 
@@ -226,9 +229,9 @@ describe('MonacoEditor YAML worker', () => {
     it('starts its own yaml.worker.js even when another module set MonacoEnvironment first', async () => {
         // Loading MonacoEditor registered the factory; a later MonacoEnvironment must not win.
         const previous = window.MonacoEnvironment;
-        const foreignGetWorker = jest.fn();
+        const foreignGetWorker = vi.fn();
         window.MonacoEnvironment = { getWorker: foreignGetWorker };
-        const createWebWorker = jest.fn(() => ({ dispose: jest.fn(), withSyncedResources: jest.fn() }));
+        const createWebWorker = vi.fn(() => ({ dispose: vi.fn(), withSyncedResources: vi.fn() }));
         const manager = createWorkerManager({ editor: { createWebWorker } }, { label: 'yaml', createData: {} });
         try {
             manager.getWorker();

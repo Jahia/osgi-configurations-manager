@@ -2,7 +2,7 @@ import React from 'react';
 import {render, screen, fireEvent, act} from '@testing-library/react';
 import {CfgEditor, valueHintFor} from './CfgEditor';
 
-jest.mock('react-i18next', () => ({
+vi.mock('react-i18next', () => ({
     useTranslation: () => ({
         t: (key, options) => {
             if (!options) {
@@ -14,7 +14,7 @@ jest.mock('react-i18next', () => ({
     })
 }));
 
-jest.mock('./CfgMetatypePropertyDialog', () => ({
+vi.mock('./CfgMetatypePropertyDialog', () => ({
     CfgMetatypeInfoTooltip: () => null,
     CfgMetatypePropertyDialog: () => null
 }));
@@ -22,14 +22,14 @@ jest.mock('./CfgMetatypePropertyDialog', () => ({
 const renderEditor = (entries, props = {}) => render(
     <CfgEditor
         entries={entries}
-        handlePropUpdate={jest.fn()}
-        handleDeleteProperty={jest.fn()}
-        handleAddCfgEntry={jest.fn()}
-        handleReorder={jest.fn()}
-        setModalConfig={jest.fn()}
-        handleToggleEncryption={jest.fn()}
-        setShowComments={jest.fn()}
-        setShowEmptyLines={jest.fn()}
+        handlePropUpdate={vi.fn()}
+        handleDeleteProperty={vi.fn()}
+        handleAddCfgEntry={vi.fn()}
+        handleReorder={vi.fn()}
+        setModalConfig={vi.fn()}
+        handleToggleEncryption={vi.fn()}
+        setShowComments={vi.fn()}
+        setShowEmptyLines={vi.fn()}
         metatypeDefinition={null}
         showComments
         showEmptyLines
@@ -149,17 +149,17 @@ describe('CfgEditor key errors', () => {
     it('focuses the first faulty key on a refused save, clearing a filter that hides it', () => {
         const {rerender} = renderEditor(entries, {showKeyProblems: true, keyProblemsFocusRequest: 0});
         fireEvent.change(screen.getByRole('searchbox', {name: 'editor.filter.label'}), {target: {value: 'zzz'}});
-        jest.useFakeTimers();
+        vi.useFakeTimers();
         try {
             rerender(
                 <CfgEditor
                     entries={entries}
-                    handlePropUpdate={jest.fn()}
-                    handleDeleteProperty={jest.fn()}
-                    handleAddCfgEntry={jest.fn()}
-                    handleReorder={jest.fn()}
-                    setModalConfig={jest.fn()}
-                    handleToggleEncryption={jest.fn()}
+                    handlePropUpdate={vi.fn()}
+                    handleDeleteProperty={vi.fn()}
+                    handleAddCfgEntry={vi.fn()}
+                    handleReorder={vi.fn()}
+                    setModalConfig={vi.fn()}
+                    handleToggleEncryption={vi.fn()}
                     metatypeDefinition={null}
                     showComments
                     showEmptyLines
@@ -168,11 +168,11 @@ describe('CfgEditor key errors', () => {
                 />
             );
             act(() => {
-                jest.advanceTimersByTime(100);
+                vi.advanceTimersByTime(100);
             });
             expect(document.activeElement).toBe(document.querySelector('[data-cy="cfg-key-0"]'));
         } finally {
-            jest.useRealTimers();
+            vi.useRealTimers();
         }
     });
 });
@@ -181,7 +181,7 @@ describe('CfgEditor row delete', () => {
     // After the confirmation the focus went to the Delete button of the row that took the deleted
     // one's place, or to <body> for the last row.
     it('names the row and returns the focus to the row that takes its place', () => {
-        const handleDeleteProperty = jest.fn();
+        const handleDeleteProperty = vi.fn();
         renderEditor([
             {type: 'property', key: 'a', value: '1'},
             {type: 'comment', value: '# note'}

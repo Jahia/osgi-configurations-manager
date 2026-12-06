@@ -2,16 +2,17 @@ import React from 'react';
 import {render, screen, waitFor} from '@testing-library/react';
 import {BundleUsage} from './BundleUsage';
 import {osgiService} from '../api/osgiService';
+import {renderToStaticMarkup} from 'react-dom/server';
 
-jest.mock('react-i18next', () => ({
+vi.mock('react-i18next', () => ({
     useTranslation: () => ({
         // The interpolation settings are not text: only the values are spelled out.
         t: (key, {interpolation: _interpolation, ...values} = {}) => (Object.keys(values).length ? `${key}:${Object.values(values).join(':')}` : key)
     })
 }));
 
-jest.mock('../api/osgiService', () => ({
-    osgiService: {getBundleUsage: jest.fn()}
+vi.mock('../api/osgiService', () => ({
+    osgiService: {getBundleUsage: vi.fn()}
 }));
 
 const MAIL_BUNDLE = {
@@ -26,7 +27,7 @@ const MAIL_BUNDLE = {
 };
 
 describe('BundleUsage', () => {
-    beforeEach(() => osgiService.getBundleUsage.mockReset());
+    beforeEach(() => { osgiService.getBundleUsage.mockReset(); });
 
     it('lists each bundle with its version and how it uses the configuration', async () => {
         osgiService.getBundleUsage.mockResolvedValue([
@@ -77,12 +78,7 @@ describe('BundleUsage', () => {
     // A live region mounted together with its text is not announced reliably (WCAG 4.1.3): the
     // first render, before any effect, has the region and no text yet.
     it('mounts its status region empty, before the loading text', () => {
-        // Server rendering runs no effect, so it shows the first render; it needs TextEncoder, which jsdom lacks.
-        // Required here, not imported: the polyfill must be in place before react-dom/server loads.
-        // eslint-disable-next-line @typescript-eslint/no-require-imports
-        global.TextEncoder = global.TextEncoder || require('util').TextEncoder;
-        // eslint-disable-next-line @typescript-eslint/no-require-imports
-        const {renderToStaticMarkup} = require('react-dom/server');
+        // Server rendering runs no effect, so it shows the first render.
         const markup = renderToStaticMarkup(<BundleUsage fileName="org.example.mail.cfg"/>);
 
         expect(markup).toContain('<div data-cy="bundle-usage-status" role="status"></div>');

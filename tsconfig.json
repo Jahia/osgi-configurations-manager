@@ -25,6 +25,8 @@
         "allowSyntheticDefaultImports": true,
         "esModuleInterop": true,
         "allowJs": true,
+        // The globals of the unit tests: describe, it, expect and vi.
+        "types": ["vitest/globals"],
         // moduleResolution node10 ignores "exports", the only entry @jahia/ui-extender 2 declares.
         "paths": {
             "@jahia/ui-extender": ["./node_modules/@jahia/ui-extender/dist/index.d.ts"]
@@ -41,6 +43,8 @@
         "tests",
         "target",
         "dist",
-        "vite.config.ts"
+        "vite.config.ts",
+        "vitest.config.ts",
+        "jsxRuntime.test.ts"
     ]
 }

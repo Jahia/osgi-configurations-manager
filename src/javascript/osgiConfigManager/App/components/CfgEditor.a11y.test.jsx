@@ -3,7 +3,7 @@ import {render, screen, fireEvent, act} from '@testing-library/react';
 import {CfgEditor} from './CfgEditor';
 
 // The mock spells out the interpolated values, so a test can tell which row a label names.
-jest.mock('react-i18next', () => ({
+vi.mock('react-i18next', () => ({
     useTranslation: () => ({
         t: (key, options) => {
             if (!options) {
@@ -15,12 +15,12 @@ jest.mock('react-i18next', () => ({
     })
 }));
 
-jest.mock('./CfgMetatypePropertyDialog', () => ({
+vi.mock('./CfgMetatypePropertyDialog', () => ({
     CfgMetatypeInfoTooltip: () => null,
     CfgMetatypePropertyDialog: () => null
 }));
 
-const noop = jest.fn();
+const noop = vi.fn();
 
 const renderEditor = (entries, props = {}) => render(
     <CfgEditor
@@ -91,7 +91,7 @@ describe('CfgEditor reordering', () => {
 
     // With comments hidden, a move used to swap with the invisible comment and seem to do nothing.
     it('moves past hidden rows and says where the entry went', () => {
-        const handleReorder = jest.fn();
+        const handleReorder = vi.fn();
         renderEditor(entries, {handleReorder, showComments: false});
 
         fireEvent.keyDown(screen.getByRole('button', {name: 'editor.aria.reorder:beta'}), {key: 'ArrowUp'});
@@ -102,7 +102,7 @@ describe('CfgEditor reordering', () => {
 
     // Dragging was the only way to reorder with a pointer.
     it('moves an entry with the one-click buttons, which stop at the ends', () => {
-        const handleReorder = jest.fn();
+        const handleReorder = vi.fn();
         renderEditor(entries, {handleReorder});
 
         expect(screen.getByRole('button', {name: 'editor.aria.moveUp:alpha'})).toBeDisabled();

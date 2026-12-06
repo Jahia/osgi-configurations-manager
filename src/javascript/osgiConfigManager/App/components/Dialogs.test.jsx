@@ -2,7 +2,7 @@ import React from 'react';
 import {render, screen, fireEvent, within, waitFor, act} from '@testing-library/react';
 import {ModalDialog} from './Dialogs';
 
-jest.mock('react-i18next', () => ({
+vi.mock('react-i18next', () => ({
     useTranslation: () => ({t: key => key})
 }));
 
@@ -20,8 +20,8 @@ describe('ModalDialog create configuration options', () => {
 
     // The options were clickable divs: unreachable by keyboard, selection shown by colour only.
     it('offers the Metatype templates as a named group of radios', () => {
-        const onConfirm = jest.fn();
-        render(<ModalDialog config={{...config, onConfirm}} onClose={jest.fn()}/>);
+        const onConfirm = vi.fn();
+        render(<ModalDialog config={{...config, onConfirm}} onClose={vi.fn()}/>);
         fireEvent.click(screen.getByRole('tab', {name: 'modal.create.tabs.configuration'}));
 
         const group = screen.getByRole('radiogroup', {name: 'modal.create.templateLabel modal.create.required'});
@@ -37,7 +37,7 @@ describe('ModalDialog create configuration options', () => {
     });
 
     it('offers the factories as a separate named group of radios', () => {
-        render(<ModalDialog config={{...config, onConfirm: jest.fn()}} onClose={jest.fn()}/>);
+        render(<ModalDialog config={{...config, onConfirm: vi.fn()}} onClose={vi.fn()}/>);
         fireEvent.click(screen.getByRole('tab', {name: 'modal.create.tabs.factory'}));
 
         const group = screen.getByRole('radiogroup', {name: 'modal.create.factoryLabel modal.create.required'});
@@ -47,7 +47,7 @@ describe('ModalDialog create configuration options', () => {
     });
 
     it('does not draw a description with a translucent colour token', () => {
-        render(<ModalDialog config={{...config, onConfirm: jest.fn()}} onClose={jest.fn()}/>);
+        render(<ModalDialog config={{...config, onConfirm: vi.fn()}} onClose={vi.fn()}/>);
         fireEvent.click(screen.getByRole('tab', {name: 'modal.create.tabs.configuration'}));
 
         expect(screen.getByText('First template').style.color).toBe('var(--color-gray_dark)');
@@ -67,8 +67,8 @@ describe('ModalDialog create with awaitConfirm', () => {
     });
 
     it('stays open with the typed name and shows the error on the field', async () => {
-        const onClose = jest.fn();
-        const onConfirm = jest.fn().mockResolvedValue({ok: false, field: 'filename', message: 'modal.error.invalidExtension'});
+        const onClose = vi.fn();
+        const onConfirm = vi.fn().mockResolvedValue({ok: false, field: 'filename', message: 'modal.error.invalidExtension'});
         render(<ModalDialog config={createConfig(onConfirm)} onClose={onClose}/>);
 
         const input = screen.getByRole('textbox', {name: 'modal.create.manualLabel modal.create.required'});
@@ -88,8 +88,8 @@ describe('ModalDialog create with awaitConfirm', () => {
     });
 
     it('closes once the action succeeded', async () => {
-        const onClose = jest.fn();
-        render(<ModalDialog config={createConfig(jest.fn().mockResolvedValue({ok: true}))} onClose={onClose}/>);
+        const onClose = vi.fn();
+        render(<ModalDialog config={createConfig(vi.fn().mockResolvedValue({ok: true}))} onClose={onClose}/>);
 
         fireEvent.change(screen.getByRole('textbox', {name: 'modal.create.manualLabel modal.create.required'}), {target: {value: 'org.example.cfg'}});
         fireEvent.click(screen.getByRole('button', {name: 'modal.create.confirm'}));
@@ -98,7 +98,7 @@ describe('ModalDialog create with awaitConfirm', () => {
     });
 
     it('states the allowed extensions before submission', () => {
-        render(<ModalDialog config={createConfig(jest.fn())} onClose={jest.fn()}/>);
+        render(<ModalDialog config={createConfig(vi.fn())} onClose={vi.fn()}/>);
 
         const input = screen.getByRole('textbox', {name: 'modal.create.manualLabel modal.create.required'});
         expect(document.getElementById(input.getAttribute('aria-describedby')).textContent).toBe('modal.create.manualHint');
@@ -112,14 +112,14 @@ describe('ModalDialog import conflict and focus return', () => {
         message: 'modal.conflict.message',
         confirmLabel: 'modal.conflict.overwrite',
         otherLabel: 'modal.conflict.rename',
-        onConfirm: jest.fn(),
+        onConfirm: vi.fn(),
         onOther
     });
 
     // The dialog had stopped drawing its third choice: Rename was unreachable.
     it('offers Rename, which closes the dialog and hands over', () => {
-        const onClose = jest.fn();
-        const onOther = jest.fn();
+        const onClose = vi.fn();
+        const onOther = vi.fn();
         render(<ModalDialog config={conflict(onOther)} onClose={onClose}/>);
 
         fireEvent.click(screen.getByRole('button', {name: 'modal.conflict.rename'}));
@@ -133,9 +133,9 @@ describe('ModalDialog import conflict and focus return', () => {
         document.body.appendChild(opener);
         opener.focus();
 
-        const {rerender} = render(<ModalDialog config={conflict(jest.fn())} onClose={jest.fn()}/>);
+        const {rerender} = render(<ModalDialog config={conflict(vi.fn())} onClose={vi.fn()}/>);
         screen.getByRole('button', {name: 'modal.conflict.overwrite'}).focus();
-        rerender(<ModalDialog config={null} onClose={jest.fn()}/>);
+        rerender(<ModalDialog config={null} onClose={vi.fn()}/>);
 
         await waitFor(() => expect(document.activeElement).toBe(opener));
         opener.remove();
@@ -152,12 +152,12 @@ describe('ModalDialog batch 4 (dialogs)', () => {
             {pid: 'org.example.factory', name: 'Factory', factory: true, filename: 'org.example.factory-*.cfg',
                 instances: [{identifier: 'one', filename: 'org.example.factory-one.cfg'}]}
         ],
-        onConfirm: jest.fn()
+        onConfirm: vi.fn()
     };
 
     // The dialog focuses its first control: the X came first and was named like the footer's Cancel.
     it('puts the Close button after the footer, named Close', () => {
-        render(<ModalDialog config={{type: 'confirm', title: 't', message: 'm', onConfirm: jest.fn()}} onClose={jest.fn()}/>);
+        render(<ModalDialog config={{type: 'confirm', title: 't', message: 'm', onConfirm: vi.fn()}} onClose={vi.fn()}/>);
         const buttons = screen.getAllByRole('button').filter(button => !button.hasAttribute('data-floating-ui-focus-guard'));
         expect(buttons[buttons.length - 1].getAttribute('aria-label')).toBe('modal.close');
         expect(screen.queryByRole('button', {name: 'modal.cancel'})).not.toBeNull();
@@ -165,12 +165,12 @@ describe('ModalDialog batch 4 (dialogs)', () => {
     });
 
     it('is an alertdialog when it confirms a destructive action', () => {
-        render(<ModalDialog config={{type: 'confirm', severity: 'warning', title: 't', message: 'm', onConfirm: jest.fn()}} onClose={jest.fn()}/>);
+        render(<ModalDialog config={{type: 'confirm', severity: 'warning', title: 't', message: 'm', onConfirm: vi.fn()}} onClose={vi.fn()}/>);
         expect(screen.getByRole('alertdialog')).toBeTruthy();
     });
 
     it('names the tab list and ties the selected tab to its panel', () => {
-        render(<ModalDialog config={create} onClose={jest.fn()}/>);
+        render(<ModalDialog config={create} onClose={vi.fn()}/>);
         expect(screen.getByRole('tablist').getAttribute('aria-label')).toBe('modal.create.tabsLabel');
         const manual = screen.getByRole('tab', {name: 'modal.create.tabs.manual'});
         const panel = screen.getByRole('tabpanel');
@@ -181,7 +181,7 @@ describe('ModalDialog batch 4 (dialogs)', () => {
 
     // Choosing a template cleared the name typed in Manual (WCAG 3.3.7).
     it('keeps the filename typed in Manual when an option is chosen', () => {
-        render(<ModalDialog config={create} onClose={jest.fn()}/>);
+        render(<ModalDialog config={create} onClose={vi.fn()}/>);
         fireEvent.change(screen.getByRole('textbox', {name: 'modal.create.manualLabel modal.create.required'}), {target: {value: 'my.cfg'}});
         fireEvent.click(screen.getByRole('tab', {name: 'modal.create.tabs.configuration'}));
         fireEvent.click(screen.getByRole('radio', {name: /Alpha/}));
@@ -190,25 +190,25 @@ describe('ModalDialog batch 4 (dialogs)', () => {
     });
 
     it('says how many options the filter leaves, after a pause', () => {
-        jest.useFakeTimers();
+        vi.useFakeTimers();
         try {
-            render(<ModalDialog config={create} onClose={jest.fn()}/>);
+            render(<ModalDialog config={create} onClose={vi.fn()}/>);
             fireEvent.click(screen.getByRole('tab', {name: 'modal.create.tabs.configuration'}));
             const status = document.querySelector('[data-cy="modal-create-filter-count"]');
             expect(status.textContent).toBe('');
             const filter = document.querySelector('[data-cy="modal-create-filter-input"] input, input[data-cy="modal-create-filter-input"]');
             fireEvent.change(filter, {target: {value: 'alp'}});
             act(() => {
-                jest.advanceTimersByTime(500);
+                vi.advanceTimersByTime(500);
             });
             expect(status.textContent).toBe('modal.create.configurationCount');
         } finally {
-            jest.useRealTimers();
+            vi.useRealTimers();
         }
     });
 
     it('lists the existing instances in a named, focusable region, and marks the identifier required', () => {
-        render(<ModalDialog config={create} onClose={jest.fn()}/>);
+        render(<ModalDialog config={create} onClose={vi.fn()}/>);
         fireEvent.click(screen.getByRole('tab', {name: 'modal.create.tabs.factory'}));
         fireEvent.click(screen.getByRole('radio', {name: /Factory/}));
         const region = screen.getByRole('region', {name: 'modal.create.existingInstances'});

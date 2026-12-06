@@ -44,9 +44,6 @@ updates:
       # Other Module Federation shared libs / Jahia packages: majors follow the platform.
       - dependency-name: "@jahia/*"
         update-types: ["version-update:semver-major"]
-      # Babel 9 is not validated yet (Babel 8 itself needed the classic JSX runtime, see below).
-      - dependency-name: "@babel/*"
-        update-types: ["version-update:semver-major"]
 
       # react-test-renderer must match React and @testing-library/react needs React 18+, so both
       # were held while the module was on React 16. React is on 18.3.1 now, matching jcontent, so
@@ -54,17 +51,17 @@ updates:
       # (which also needs @testing-library/dom declared explicitly — v16 made it a peer).
 
       # --- Held because the surrounding tooling cannot take them yet ---
-      # TypeScript 7 is the native rewrite and changes the internal API that ts-jest reads.
-      # Lift when ts-jest supports TS 7.
+      # TypeScript 7 is the native rewrite. gql.tada (the ts-plugin of tsconfig.json and
+      # `gql.tada generate-output`) is not validated on it. Lift when gql.tada supports TS 7.
       - dependency-name: "typescript"
         versions: [">=7"]
 
-      # The Babel 8 line is no longer held: the module runs Babel 8 with the classic JSX runtime
-      # pinned in babel.config.cjs (Jest) and vite.config.ts (bundle). Babel 8's automatic runtime compiles JSX into imports of
+      # The JSX runtime: Babel 8's automatic runtime compiled JSX into imports of
       # react/jsx-runtime and react/jsx-dev-runtime, which Jahia's app-shell does not share, so
       # the bundle died in the browser with "TypeError: (0 , I.jsxDEV) is not a function". React 18
-      # ships both entry points and did NOT fix it — the subpath is simply not shared. The classic
-      # runtime removes the cause, and babel-config.test.js keeps it that way.
+      # ships both entry points and did NOT fix it — the subpath is simply not shared. Babel is gone:
+      # oxc compiles JSX with the classic runtime, pinned in vite.config.ts (bundle) and
+      # vitest.config.ts (unit tests), and jsxRuntime.test.ts keeps it that way.
 
       # ESLint 9 made flat config the default and 10 removed .eslintrc support entirely
       # ("ESLint couldn't find an eslint.config.* file"). This project lints with .eslintrc.json,

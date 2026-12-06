@@ -2,11 +2,11 @@ import { renderHook, act } from '@testing-library/react-hooks';
 import { useOsgiConfigs } from './useOsgiConfigs';
 import { osgiService } from '../api/osgiService';
 
-jest.mock('../api/osgiService');
-jest.mock('./useToast', () => ({
-    useToast: () => ({ success: jest.fn(), error: jest.fn(), warning: jest.fn() })
+vi.mock('../api/osgiService');
+vi.mock('./useToast', () => ({
+    useToast: () => ({ success: vi.fn(), error: vi.fn(), warning: vi.fn() })
 }));
-jest.mock('react-i18next', () => ({
+vi.mock('react-i18next', () => ({
     useTranslation: () => ({ t: key => key })
 }));
 
@@ -25,7 +25,7 @@ describe('useOsgiConfigs - review-before-save diff', () => {
         const hook = renderHook(() => useOsgiConfigs());
 
         await act(async () => {
-            jest.advanceTimersByTime(500);
+            vi.advanceTimersByTime(500);
             await Promise.resolve();
             await Promise.resolve();
         });
@@ -41,8 +41,8 @@ describe('useOsgiConfigs - review-before-save diff', () => {
     };
 
     beforeEach(() => {
-        jest.clearAllMocks();
-        jest.useFakeTimers();
+        vi.clearAllMocks();
+        vi.useFakeTimers();
         osgiService.getPreference.mockResolvedValue({});
         osgiService.setPreference.mockResolvedValue({});
         osgiService.decrypt.mockResolvedValue({});
@@ -56,7 +56,7 @@ describe('useOsgiConfigs - review-before-save diff', () => {
     });
 
     afterEach(() => {
-        jest.useRealTimers();
+        vi.useRealTimers();
     });
 
     // Nothing showed a save in progress, and a key held on the review dialog's Save started a second

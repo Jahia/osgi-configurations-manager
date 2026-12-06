@@ -2,7 +2,7 @@ import React from 'react';
 import {render, screen, fireEvent} from '@testing-library/react';
 import {SelectedFileToolbar} from './SelectedFileToolbar';
 
-jest.mock('react-i18next', () => ({
+vi.mock('react-i18next', () => ({
     useTranslation: () => ({t: key => key})
 }));
 
@@ -11,11 +11,11 @@ const renderToolbar = (props = {}) => render(
         selectedFile={{name: 'org.example.cfg', enabled: true}}
         canMarkAsDefault={false}
         isRawMode={false}
-        onToggleFile={jest.fn()}
-        onMarkAsDefault={jest.fn()}
-        onDownloadFile={jest.fn()}
-        onDeleteFile={jest.fn()}
-        onSetEditorMode={jest.fn()}
+        onToggleFile={vi.fn()}
+        onMarkAsDefault={vi.fn()}
+        onDownloadFile={vi.fn()}
+        onDeleteFile={vi.fn()}
+        onSetEditorMode={vi.fn()}
         {...props}
     />
 );
@@ -31,7 +31,7 @@ describe('SelectedFileToolbar editor mode', () => {
     });
 
     it('switches to the other mode only', () => {
-        const onSetEditorMode = jest.fn();
+        const onSetEditorMode = vi.fn();
         renderToolbar({onSetEditorMode});
 
         fireEvent.click(screen.getByRole('button', {name: 'editor.button.modeVisual'}));
@@ -50,7 +50,7 @@ describe('SelectedFileToolbar editor mode', () => {
 // Mark as Default used the disabled attribute: out of the Tab order, with no reason given.
 describe('SelectedFileToolbar Mark as Default', () => {
     it('stays focusable when unavailable, says why, and does nothing', () => {
-        const onMarkAsDefault = jest.fn();
+        const onMarkAsDefault = vi.fn();
         renderToolbar({canMarkAsDefault: false, configState: 'MODULE_DEFAULT', onMarkAsDefault});
 
         const button = screen.getByRole('button', {name: 'app.markAsDefault'});
@@ -68,7 +68,7 @@ describe('SelectedFileToolbar Mark as Default', () => {
     });
 
     it('marks a local file', () => {
-        const onMarkAsDefault = jest.fn();
+        const onMarkAsDefault = vi.fn();
         renderToolbar({canMarkAsDefault: true, onMarkAsDefault});
 
         const button = screen.getByRole('button', {name: 'app.markAsDefault'});

@@ -2,13 +2,13 @@ import React from 'react';
 import {render, screen, fireEvent} from '@testing-library/react';
 import {CfgEditor} from './CfgEditor';
 
-jest.mock('react-i18next', () => ({
+vi.mock('react-i18next', () => ({
     useTranslation: () => ({t: key => key})
 }));
 
 // The picker is replaced by two buttons that hand back a Password attribute and a String one, so
 // the test drives insertOrFocusProperty exactly the way the real dialog does.
-jest.mock('./CfgMetatypePropertyDialog', () => ({
+vi.mock('./CfgMetatypePropertyDialog', () => ({
     CfgMetatypeInfoTooltip: () => null,
     CfgMetatypePropertyDialog: ({onSelectMetatypeProperty}) => (
         <div>
@@ -25,15 +25,15 @@ jest.mock('./CfgMetatypePropertyDialog', () => ({
 describe('CfgEditor - Password attributes are encrypted by default', () => {
     const baseProps = {
         entries: [],
-        handlePropUpdate: jest.fn(),
-        handleDeleteProperty: jest.fn(),
-        handleReorder: jest.fn(),
-        setModalConfig: jest.fn(),
-        handleToggleEncryption: jest.fn(),
-        handleToggleComments: jest.fn(),
-        setShowComments: jest.fn(),
-        handleToggleEmptyLines: jest.fn(),
-        setShowEmptyLines: jest.fn(),
+        handlePropUpdate: vi.fn(),
+        handleDeleteProperty: vi.fn(),
+        handleReorder: vi.fn(),
+        setModalConfig: vi.fn(),
+        handleToggleEncryption: vi.fn(),
+        handleToggleComments: vi.fn(),
+        setShowComments: vi.fn(),
+        handleToggleEmptyLines: vi.fn(),
+        setShowEmptyLines: vi.fn(),
         visualFormattingControlsEnabled: false,
         showComments: false,
         showEmptyLines: false,
@@ -41,7 +41,7 @@ describe('CfgEditor - Password attributes are encrypted by default', () => {
     };
 
     it('inserts a Password attribute with the encrypted flag set', () => {
-        const handleAddCfgEntry = jest.fn();
+        const handleAddCfgEntry = vi.fn();
         render(<CfgEditor {...baseProps} handleAddCfgEntry={handleAddCfgEntry}/>);
 
         fireEvent.click(screen.getByTestId('pick-password'));
@@ -52,7 +52,7 @@ describe('CfgEditor - Password attributes are encrypted by default', () => {
     });
 
     it('inserts a String attribute unencrypted, with its default value', () => {
-        const handleAddCfgEntry = jest.fn();
+        const handleAddCfgEntry = vi.fn();
         render(<CfgEditor {...baseProps} handleAddCfgEntry={handleAddCfgEntry}/>);
 
         fireEvent.click(screen.getByTestId('pick-string'));
@@ -64,7 +64,7 @@ describe('CfgEditor - Password attributes are encrypted by default', () => {
     it("inserts the manager's own cryptoSecret in clear text although it is a Password attribute", () => {
         // It is the passphrase ENC(...) values are encrypted with: encrypting it would leave nothing
         // to decrypt it with, and the server refuses to save it wrapped.
-        const handleAddCfgEntry = jest.fn();
+        const handleAddCfgEntry = vi.fn();
         render(<CfgEditor {...baseProps} handleAddCfgEntry={handleAddCfgEntry}
             metatypeDefinition={{pid: 'org.jahia.modules.osgiconfigmanager', properties: []}}/>);
 
@@ -75,7 +75,7 @@ describe('CfgEditor - Password attributes are encrypted by default', () => {
     });
 
     it('still encrypts a Password attribute named cryptoSecret that belongs to another PID', () => {
-        const handleAddCfgEntry = jest.fn();
+        const handleAddCfgEntry = vi.fn();
         render(<CfgEditor {...baseProps} handleAddCfgEntry={handleAddCfgEntry}/>);
 
         fireEvent.click(screen.getByTestId('pick-passphrase'));

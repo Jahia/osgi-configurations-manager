@@ -31,7 +31,7 @@ jobs:
           distribution: temurin
           cache: maven
 
-      # Matches <nodeVersion>/<yarnVersion> in pom.xml so the Jest run here and
+      # Matches <nodeVersion>/<yarnVersion> in pom.xml so the unit tests here and
       # the Vite build driven by frontend-maven-plugin agree.
       - uses: actions/setup-node@v7
         with:
@@ -43,8 +43,8 @@ jobs:
       - name: Install frontend dependencies
         run: yarn install --frozen-lockfile
 
-      - name: Jest
-        run: npx jest --ci
+      - name: Unit tests
+        run: yarn test
 
       # verify (not test) so the OSGi bundle packaging is exercised too.
       # This also runs the Vite build via frontend-maven-plugin.

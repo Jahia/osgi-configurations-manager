@@ -2,15 +2,15 @@ import React from 'react';
 import {render, screen, fireEvent, act} from '@testing-library/react';
 import {SelectedFileHeader} from './SelectedFileHeader';
 
-jest.mock('react-i18next', () => ({
+vi.mock('react-i18next', () => ({
     useTranslation: () => ({
         t: (key, options) => (options ? `${key}:${Object.values(options).join(':')}` : key)
     })
 }));
 
 // The header lists the bundles using the file; that lookup has its own tests (BundleUsage.test.jsx).
-jest.mock('../api/osgiService', () => ({
-    osgiService: {getBundleUsage: jest.fn(() => new Promise(() => {}))}
+vi.mock('../api/osgiService', () => ({
+    osgiService: {getBundleUsage: vi.fn(() => new Promise(() => {}))}
 }));
 
 const renderHeader = (props = {}) => render(
@@ -21,8 +21,8 @@ const renderHeader = (props = {}) => render(
         isRawMode
         isYamlValid
         validationErrors={[]}
-        onSave={jest.fn()}
-        onCancel={jest.fn()}
+        onSave={vi.fn()}
+        onCancel={vi.fn()}
         {...props}
     />
 );
@@ -30,8 +30,8 @@ const renderHeader = (props = {}) => render(
 // Save was silently disabled while the content had errors: nothing said why, and a disabled
 // button cannot be reached to hear a description.
 describe('SelectedFileHeader blocked save', () => {
-    beforeEach(() => jest.useFakeTimers());
-    afterEach(() => jest.useRealTimers());
+    beforeEach(() => vi.useFakeTimers());
+    afterEach(() => vi.useRealTimers());
 
     const errors = [
         {line: 3, message: 'Unexpected token'},
@@ -39,7 +39,7 @@ describe('SelectedFileHeader blocked save', () => {
     ];
 
     it('keeps Save focusable, refuses the click and describes it by the reason', () => {
-        const onSave = jest.fn();
+        const onSave = vi.fn();
         renderHeader({isYamlValid: false, validationErrors: errors, onSave});
 
         const save = screen.getByRole('button', {name: 'app.save'});
@@ -49,7 +49,7 @@ describe('SelectedFileHeader blocked save', () => {
         expect(onSave).not.toHaveBeenCalled();
 
         act(() => {
-            jest.advanceTimersByTime(1500);
+            vi.advanceTimersByTime(1500);
         });
         const reason = document.getElementById(save.getAttribute('aria-describedby'));
         expect(reason.getAttribute('role')).toBe('status');
@@ -71,19 +71,19 @@ describe('SelectedFileHeader blocked save', () => {
                 isRawMode
                 isYamlValid
                 validationErrors={[]}
-                onSave={jest.fn()}
-                onCancel={jest.fn()}
+                onSave={vi.fn()}
+                onCancel={vi.fn()}
             />
         );
         act(() => {
-            jest.advanceTimersByTime(3000);
+            vi.advanceTimersByTime(3000);
         });
         expect(status.textContent).toBe('');
         expect(screen.getByRole('button', {name: 'app.save'}).getAttribute('aria-disabled')).toBeNull();
     });
 
     it('saves normally when the content is valid', () => {
-        const onSave = jest.fn();
+        const onSave = vi.fn();
         renderHeader({onSave});
 
         fireEvent.click(screen.getByRole('button', {name: 'app.save'}));
@@ -114,8 +114,8 @@ describe('SelectedFileHeader unavailable buttons', () => {
                 isRawMode
                 isYamlValid
                 validationErrors={[]}
-                onSave={jest.fn()}
-                onCancel={jest.fn()}
+                onSave={vi.fn()}
+                onCancel={vi.fn()}
             />
         );
         buttons().forEach(button => {
@@ -137,8 +137,8 @@ describe('SelectedFileHeader unavailable buttons', () => {
                 isRawMode
                 isYamlValid
                 validationErrors={[]}
-                onSave={jest.fn()}
-                onCancel={jest.fn()}
+                onSave={vi.fn()}
+                onCancel={vi.fn()}
             />
         );
 
@@ -146,8 +146,8 @@ describe('SelectedFileHeader unavailable buttons', () => {
     });
 
     it('refuses Save and Cancel while nothing changed', () => {
-        const onSave = jest.fn();
-        const onCancel = jest.fn();
+        const onSave = vi.fn();
+        const onCancel = vi.fn();
         renderHeader({hasUnsaved: false, onSave, onCancel});
 
         fireEvent.click(screen.getByRole('button', {name: 'app.save'}));
@@ -159,8 +159,8 @@ describe('SelectedFileHeader unavailable buttons', () => {
 
     // Nothing showed that a save was running, and Save stayed active meanwhile.
     it('shows the save in progress and refuses Save and Cancel meanwhile', () => {
-        const onSave = jest.fn();
-        const onCancel = jest.fn();
+        const onSave = vi.fn();
+        const onCancel = vi.fn();
         renderHeader({isSaving: true, onSave, onCancel});
 
         expect(screen.getByText('app.saving')).toBeInTheDocument();
@@ -175,8 +175,8 @@ describe('SelectedFileHeader unavailable buttons', () => {
 });
 
 describe('SelectedFileHeader title and unsaved changes', () => {
-    beforeEach(() => jest.useFakeTimers());
-    afterEach(() => jest.useRealTimers());
+    beforeEach(() => vi.useFakeTimers());
+    afterEach(() => vi.useRealTimers());
 
     // It was labelled "Cancel", the word that closes the dialogs, which did not say it reverts the file.
     it('names the revert button after its effect and describes it', () => {
@@ -199,30 +199,30 @@ describe('SelectedFileHeader title and unsaved changes', () => {
     it('shows the unsaved chip outside the heading and announces it once it lasts, once', () => {
         const {rerender} = renderHeader({hasUnsaved: false});
         const status = document.querySelector('[data-cy="unsaved-status"]');
-        const props = {selectedFile: {name: 'org.example.yml', path: '/etc/org.example.yml'}, selectedConfigState: 'USER', isRawMode: true, isYamlValid: true, validationErrors: [], onSave: jest.fn(), onCancel: jest.fn()};
+        const props = {selectedFile: {name: 'org.example.yml', path: '/etc/org.example.yml'}, selectedConfigState: 'USER', isRawMode: true, isYamlValid: true, validationErrors: [], onSave: vi.fn(), onCancel: vi.fn()};
 
         rerender(<SelectedFileHeader {...props} hasUnsaved/>);
         expect(screen.getByText('app.unsaved')).toBeInTheDocument();
         expect(screen.getByRole('heading', {level: 2}).textContent).toBe('org.example.yml');
-        act(() => jest.advanceTimersByTime(999));
+        act(() => vi.advanceTimersByTime(999));
         expect(status.textContent).toBe('');
-        act(() => jest.advanceTimersByTime(1));
+        act(() => vi.advanceTimersByTime(1));
         expect(status.textContent).toContain('app.unsavedAnnouncement');
-        act(() => jest.advanceTimersByTime(5000));
+        act(() => vi.advanceTimersByTime(5000));
         expect(status.textContent).toBe('');
 
         // Typing back and forth: not announced again.
         rerender(<SelectedFileHeader {...props} hasUnsaved={false}/>);
-        act(() => jest.advanceTimersByTime(500));
+        act(() => vi.advanceTimersByTime(500));
         rerender(<SelectedFileHeader {...props} hasUnsaved/>);
-        act(() => jest.advanceTimersByTime(2000));
+        act(() => vi.advanceTimersByTime(2000));
         expect(status.textContent).toBe('');
 
         // Clean for a while (a save), then edited again: announced again.
         rerender(<SelectedFileHeader {...props} hasUnsaved={false}/>);
-        act(() => jest.advanceTimersByTime(2000));
+        act(() => vi.advanceTimersByTime(2000));
         rerender(<SelectedFileHeader {...props} hasUnsaved/>);
-        act(() => jest.advanceTimersByTime(1000));
+        act(() => vi.advanceTimersByTime(1000));
         expect(status.textContent).toContain('app.unsavedAnnouncement');
     });
 });

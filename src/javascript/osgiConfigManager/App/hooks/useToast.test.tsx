@@ -2,7 +2,7 @@ import React from 'react';
 import {render, screen, act, fireEvent, within, configure} from '@testing-library/react';
 import {ToastProvider, useToast, MAX_TOASTS} from './useToast';
 
-jest.mock('react-i18next', () => ({
+vi.mock('react-i18next', () => ({
     useTranslation: () => ({t: (key: string) => key})
 }));
 
@@ -93,8 +93,8 @@ describe('ToastProvider announcements', () => {
 });
 
 describe('ToastProvider cards', () => {
-    beforeEach(() => jest.useFakeTimers());
-    afterEach(() => jest.useRealTimers());
+    beforeEach(() => vi.useFakeTimers());
+    afterEach(() => vi.useRealTimers());
 
     // An error vanished after 6 s, although it was the only report of a failed save (WCAG 2.2.1).
     it('keeps an error until it is closed, and lets a success leave on its own', () => {
@@ -103,7 +103,7 @@ describe('ToastProvider cards', () => {
         act(() => api.error('Error saving a.cfg'));
         act(() => api.success('Saved b.cfg'));
         act(() => {
-            jest.advanceTimersByTime(60000);
+            vi.advanceTimersByTime(60000);
         });
 
         expect(cards()).toHaveLength(1);
@@ -116,7 +116,7 @@ describe('ToastProvider cards', () => {
 
         act(() => api.error('Error saving a.cfg'));
         act(() => {
-            jest.advanceTimersByTime(8000);
+            vi.advanceTimersByTime(8000);
         });
 
         expect(alertRegion().textContent).toBe('');
@@ -168,7 +168,7 @@ describe('ToastProvider cards', () => {
         act(() => api.success('Saved a.cfg'));
         fireEvent.mouseEnter(screen.getByTestId('toast-host'));
         act(() => {
-            jest.advanceTimersByTime(60000);
+            vi.advanceTimersByTime(60000);
         });
 
         expect(cards()).toHaveLength(1);

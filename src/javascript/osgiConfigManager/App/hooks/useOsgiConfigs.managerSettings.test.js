@@ -2,11 +2,11 @@ import { renderHook, act } from '@testing-library/react-hooks';
 import { useOsgiConfigs } from './useOsgiConfigs';
 import { osgiService } from '../api/osgiService';
 
-jest.mock('../api/osgiService');
-jest.mock('./useToast', () => ({
-    useToast: () => ({ success: jest.fn(), error: jest.fn(), warning: jest.fn() })
+vi.mock('../api/osgiService');
+vi.mock('./useToast', () => ({
+    useToast: () => ({ success: vi.fn(), error: vi.fn(), warning: vi.fn() })
 }));
-jest.mock('react-i18next', () => ({
+vi.mock('react-i18next', () => ({
     useTranslation: () => ({ t: key => key })
 }));
 
@@ -29,7 +29,7 @@ describe('useOsgiConfigs - manager settings after a save', () => {
         });
         const hook = renderHook(() => useOsgiConfigs());
         await act(async () => {
-            jest.advanceTimersByTime(500);
+            vi.advanceTimersByTime(500);
             await flush();
         });
         await act(async () => {
@@ -51,14 +51,14 @@ describe('useOsgiConfigs - manager settings after a save', () => {
 
     const tick = async () => {
         await act(async () => {
-            jest.advanceTimersByTime(1000);
+            vi.advanceTimersByTime(1000);
             await flush();
         });
     };
 
     beforeEach(() => {
-        jest.clearAllMocks();
-        jest.useFakeTimers();
+        vi.clearAllMocks();
+        vi.useFakeTimers();
         osgiService.getPreference.mockResolvedValue({});
         osgiService.setPreference.mockResolvedValue({});
         osgiService.decrypt.mockResolvedValue({});
@@ -68,7 +68,7 @@ describe('useOsgiConfigs - manager settings after a save', () => {
     });
 
     afterEach(() => {
-        jest.useRealTimers();
+        vi.useRealTimers();
     });
 
     it('shows the new setting once the server applied it, without a reload', async () => {

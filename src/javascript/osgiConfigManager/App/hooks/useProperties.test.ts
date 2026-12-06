@@ -1,7 +1,7 @@
 import { renderHook, act } from '@testing-library/react-hooks';
 import { useProperties } from './useProperties';
 
-jest.mock('react-i18next', () => ({
+vi.mock('react-i18next', () => ({
     useTranslation: () => ({ t: (key: string) => key })
 }));
 
@@ -15,11 +15,11 @@ describe('useProperties', () => {
 
         act(() => result.current.resetProperties({ _order: ['existing'], existing: { value: '1', isLeaf: true } }));
 
-        const onError = jest.fn();
+        const onError = vi.fn();
         act(() => result.current.handleAddProperty([], 'existing', onError));
         expect(onError).toHaveBeenCalledWith('modal.error.propertyExists');
 
-        const onError2 = jest.fn();
+        const onError2 = vi.fn();
         act(() => result.current.handleAddProperty([], 'fresh', onError2));
         expect(onError2).not.toHaveBeenCalled();
         expect(result.current.properties.fresh).toBeDefined();

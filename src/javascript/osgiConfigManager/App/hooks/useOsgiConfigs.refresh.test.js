@@ -7,28 +7,28 @@ import { osgiService } from '../api/osgiService';
 // there are unsaved edits is enforced at the App/header component layer (see Cypress
 // 01-config-lifecycle "unsaved changes" guard), not inside this hook — noted for Stage 6.
 
-jest.mock('../api/osgiService');
-jest.mock('./useToast', () => ({
-    useToast: () => ({ success: jest.fn(), error: jest.fn(), warning: jest.fn() })
+vi.mock('../api/osgiService');
+vi.mock('./useToast', () => ({
+    useToast: () => ({ success: vi.fn(), error: vi.fn(), warning: vi.fn() })
 }));
-jest.mock('react-i18next', () => ({
+vi.mock('react-i18next', () => ({
     useTranslation: () => ({ t: (key) => key })
 }));
 
 describe('useOsgiConfigs — refresh', () => {
     beforeEach(() => {
-        jest.clearAllMocks();
+        vi.clearAllMocks();
         osgiService.getPreference.mockResolvedValue({});
         osgiService.setPreference.mockResolvedValue({});
     });
 
     it('handleRefreshFiles re-calls getAll (shallow list mode)', async () => {
-        jest.useFakeTimers();
+        vi.useFakeTimers();
         osgiService.getAll.mockResolvedValue({ files: [{ name: 'a.cfg' }] });
 
         const { result } = renderHook(() => useOsgiConfigs());
         await act(async () => {
-            jest.advanceTimersByTime(500);
+            vi.advanceTimersByTime(500);
             await Promise.resolve();
             await Promise.resolve();
         });
@@ -41,16 +41,16 @@ describe('useOsgiConfigs — refresh', () => {
         expect(osgiService.getAll.mock.calls.length).toBe(callsAfterMount + 1);
         // shallow mode => fetchFiles() defaults => getAll('', false)
         expect(osgiService.getAll).toHaveBeenLastCalledWith('', false);
-        jest.useRealTimers();
+        vi.useRealTimers();
     });
 
     it('handleRefreshFiles preserves deep-search mode (getAll(term, true))', async () => {
-        jest.useFakeTimers();
+        vi.useFakeTimers();
         osgiService.getAll.mockResolvedValue({ files: [] });
 
         const { result } = renderHook(() => useOsgiConfigs());
         await act(async () => {
-            jest.advanceTimersByTime(500);
+            vi.advanceTimersByTime(500);
             await Promise.resolve();
             await Promise.resolve();
         });
@@ -60,7 +60,7 @@ describe('useOsgiConfigs — refresh', () => {
             result.current.setSearchInContent(true);
         });
         await act(async () => {
-            jest.advanceTimersByTime(500);
+            vi.advanceTimersByTime(500);
             await Promise.resolve();
         });
 
@@ -69,17 +69,17 @@ describe('useOsgiConfigs — refresh', () => {
         });
 
         expect(osgiService.getAll).toHaveBeenLastCalledWith('token', true);
-        jest.useRealTimers();
+        vi.useRealTimers();
     });
 
     it('handleRefreshFiles also re-reads the selected file content', async () => {
-        jest.useFakeTimers();
+        vi.useFakeTimers();
         osgiService.getAll.mockResolvedValue({ files: [{ name: 'a.cfg' }] });
         osgiService.read.mockResolvedValue({ data: { rawContent: 'k=v', properties: [] } });
 
         const { result } = renderHook(() => useOsgiConfigs());
         await act(async () => {
-            jest.advanceTimersByTime(500);
+            vi.advanceTimersByTime(500);
             await Promise.resolve();
             await Promise.resolve();
         });
@@ -97,6 +97,6 @@ describe('useOsgiConfigs — refresh', () => {
         });
 
         expect(osgiService.read).toHaveBeenCalledWith('a.cfg');
-        jest.useRealTimers();
+        vi.useRealTimers();
     });
 });

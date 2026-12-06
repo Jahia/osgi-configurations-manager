@@ -2,7 +2,7 @@ import React from 'react';
 import {render, screen, fireEvent, within, act} from '@testing-library/react';
 import {FileSidebar} from './FileSidebar';
 
-jest.mock('react-i18next', () => ({
+vi.mock('react-i18next', () => ({
     useTranslation: () => ({t: key => key})
 }));
 
@@ -16,11 +16,11 @@ const renderSidebar = (props = {}) => render(
     <FileSidebar
         files={FILES}
         selectedFile={null}
-        handleFileClick={jest.fn()}
+        handleFileClick={vi.fn()}
         searchTerm=""
-        setSearchTerm={jest.fn()}
+        setSearchTerm={vi.fn()}
         searchInContent={false}
-        setSearchInContent={jest.fn()}
+        setSearchInContent={vi.fn()}
         {...props}
     />
 );
@@ -30,7 +30,7 @@ const renderSidebar = (props = {}) => render(
 describe('FileSidebar file list', () => {
     beforeAll(() => {
         // jsdom has no layout: the sidebar scrolls the open file into view.
-        Element.prototype.scrollIntoView = jest.fn();
+        Element.prototype.scrollIntoView = vi.fn();
     });
 
     it('is a named listbox with a single Tab stop', () => {
@@ -69,9 +69,9 @@ describe('FileSidebar file list', () => {
                         setSelected(file);
                     }}
                     searchTerm=""
-                    setSearchTerm={jest.fn()}
+                    setSearchTerm={vi.fn()}
                     searchInContent={false}
-                    setSearchInContent={jest.fn()}
+                    setSearchInContent={vi.fn()}
                 />
             );
         };
@@ -93,7 +93,7 @@ describe('FileSidebar file list', () => {
 
     // The ring is on the first file before any is open: the keys go on from where it shows.
     it('moves on from the first file when none is open', () => {
-        const handleFileClick = jest.fn();
+        const handleFileClick = vi.fn();
         renderSidebar({handleFileClick});
         const list = screen.getByRole('listbox');
 
@@ -105,7 +105,7 @@ describe('FileSidebar file list', () => {
 
     // With unsaved changes, each arrow press asked to discard them.
     it('only moves the active option while changes are unsaved, and opens it on Enter or Space', () => {
-        const handleFileClick = jest.fn();
+        const handleFileClick = vi.fn();
         renderSidebar({selectedFile: FILES[0], handleFileClick, hasUnsaved: true});
         const list = screen.getByRole('listbox');
         const options = screen.getAllByRole('option');
@@ -135,8 +135,8 @@ describe('FileSidebar file list', () => {
     });
 
     it('goes on from the open file once the changes are saved or cancelled', () => {
-        const handleFileClick = jest.fn();
-        const props = {files: FILES, selectedFile: FILES[0], handleFileClick, searchTerm: '', setSearchTerm: jest.fn(), searchInContent: false, setSearchInContent: jest.fn()};
+        const handleFileClick = vi.fn();
+        const props = {files: FILES, selectedFile: FILES[0], handleFileClick, searchTerm: '', setSearchTerm: vi.fn(), searchInContent: false, setSearchInContent: vi.fn()};
         const {rerender} = render(<FileSidebar {...props} hasUnsaved/>);
         const list = screen.getByRole('listbox');
         fireEvent.keyDown(list, {key: 'End'});
@@ -150,10 +150,10 @@ describe('FileSidebar file list', () => {
     // The preview of a cut name lives under body: a press on it took the focus out of the list, and
     // the arrow keys did nothing after it.
     it('keeps the focus in the list when the preview of a cut name is clicked', () => {
-        const scrollWidth = jest.spyOn(HTMLElement.prototype, 'scrollWidth', 'get').mockReturnValue(500);
-        const clientWidth = jest.spyOn(HTMLElement.prototype, 'clientWidth', 'get').mockReturnValue(100);
+        const scrollWidth = vi.spyOn(HTMLElement.prototype, 'scrollWidth', 'get').mockReturnValue(500);
+        const clientWidth = vi.spyOn(HTMLElement.prototype, 'clientWidth', 'get').mockReturnValue(100);
         try {
-            const handleFileClick = jest.fn();
+            const handleFileClick = vi.fn();
             renderSidebar({selectedFile: FILES[0], handleFileClick});
             const list = screen.getByRole('listbox');
             fireEvent.mouseEnter(document.querySelector('[data-cy="sidebar-file-name-org.example.gamma.yml"]'));
@@ -188,7 +188,7 @@ describe('FileSidebar file list', () => {
         const list = screen.getByRole('listbox');
         fireEvent.keyDown(list, {key: 'End'});
 
-        const props = {files: FILES, selectedFile: FILES[0], handleFileClick: jest.fn(), setSearchTerm: jest.fn(), searchInContent: false, setSearchInContent: jest.fn()};
+        const props = {files: FILES, selectedFile: FILES[0], handleFileClick: vi.fn(), setSearchTerm: vi.fn(), searchInContent: false, setSearchInContent: vi.fn()};
         rerender(<FileSidebar {...props} searchTerm="beta"/>);
         expect(list.getAttribute('aria-activedescendant')).toBe(screen.getByRole('option').id);
 
@@ -224,27 +224,27 @@ describe('FileSidebar file list', () => {
 
 describe('FileSidebar filter count', () => {
     beforeAll(() => {
-        Element.prototype.scrollIntoView = jest.fn();
+        Element.prototype.scrollIntoView = vi.fn();
     });
-    beforeEach(() => jest.useFakeTimers());
-    afterEach(() => jest.useRealTimers());
+    beforeEach(() => vi.useFakeTimers());
+    afterEach(() => vi.useRealTimers());
 
-    const props = {files: FILES, selectedFile: null, handleFileClick: jest.fn(), setSearchTerm: jest.fn(), searchInContent: false, setSearchInContent: jest.fn()};
+    const props = {files: FILES, selectedFile: null, handleFileClick: vi.fn(), setSearchTerm: vi.fn(), searchInContent: false, setSearchInContent: vi.fn()};
 
     it('announces the number of matching files once the filter settles, not at the first load', () => {
         const {rerender} = render(<FileSidebar {...props} searchTerm=""/>);
         const status = screen.getByRole('status');
-        act(() => jest.advanceTimersByTime(1000));
+        act(() => vi.advanceTimersByTime(1000));
         expect(status.textContent).toBe('');
 
         rerender(<FileSidebar {...props} searchTerm="example.a"/>);
-        act(() => jest.advanceTimersByTime(399));
+        act(() => vi.advanceTimersByTime(399));
         expect(status.textContent).toBe('');
-        act(() => jest.advanceTimersByTime(1));
+        act(() => vi.advanceTimersByTime(1));
         expect(status.textContent).toBe('app.fileCount');
 
         rerender(<FileSidebar {...props} searchTerm="nothing"/>);
-        act(() => jest.advanceTimersByTime(400));
+        act(() => vi.advanceTimersByTime(400));
         expect(status.textContent).toBe('app.noFileMatches');
         expect(screen.getByText('app.noFileMatches', {selector: '[data-cy="file-list-no-match"]'})).toBeInTheDocument();
     });
@@ -254,11 +254,11 @@ describe('FileSidebar filter count', () => {
         const status = screen.getByRole('status');
 
         rerender(<FileSidebar {...props} searchTerm="x" searchInContent loadingFiles/>);
-        act(() => jest.advanceTimersByTime(2000));
+        act(() => vi.advanceTimersByTime(2000));
         expect(status.textContent).toBe('');
 
         rerender(<FileSidebar {...props} files={[FILES[0]]} searchTerm="x" searchInContent loadingFiles={false}/>);
-        act(() => jest.advanceTimersByTime(700));
+        act(() => vi.advanceTimersByTime(700));
         expect(status.textContent).toBe('app.fileCount');
     });
 });

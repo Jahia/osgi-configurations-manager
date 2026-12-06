@@ -153,9 +153,8 @@ interface OsgiPayload {
 // different shape is rejected outright — "TS2717: Subsequent property declarations must have the
 // same type" — so this declares the SAME type by importing it, which TypeScript accepts.
 //
-// Dropping the block entirely does not work: the webpack build reads node_modules types and would
-// be fine, but Jest's narrower TypeScript config does not pick up ui-extender's global .d.ts, and
-// every suite that reaches this file fails with TS2339. Declaring it here satisfies both.
+// Dropping the block entirely does not work: a TypeScript config that does not pick up
+// ui-extender's global .d.ts fails with TS2339 on every file that reaches this one.
 declare global {
     interface Window {
         contextJsParameters: ContextJsParameters;

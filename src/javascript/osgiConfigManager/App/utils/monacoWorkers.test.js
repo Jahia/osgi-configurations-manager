@@ -5,7 +5,7 @@ describe('monacoWorkers', () => {
 
     beforeEach(() => {
         OriginalWorker = global.Worker;
-        global.Worker = jest.fn(function (url) {
+        global.Worker = vi.fn(function (url) {
             this.url = url;
         });
     });

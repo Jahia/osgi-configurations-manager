@@ -3,21 +3,21 @@ import { useOsgiConfigs } from './useOsgiConfigs';
 import { osgiService } from '../api/osgiService';
 
 // Mock the service
-jest.mock('../api/osgiService');
-jest.mock('./useToast', () => ({
+vi.mock('../api/osgiService');
+vi.mock('./useToast', () => ({
     useToast: () => ({
-        success: jest.fn(),
-        error: jest.fn(),
-        warning: jest.fn()
+        success: vi.fn(),
+        error: vi.fn(),
+        warning: vi.fn()
     })
 }));
-jest.mock('react-i18next', () => ({
+vi.mock('react-i18next', () => ({
     useTranslation: () => ({ t: (key) => key }),
 }));
 
 describe('useOsgiConfigs', () => {
     beforeEach(() => {
-        jest.clearAllMocks();
+        vi.clearAllMocks();
         osgiService.getPreference.mockResolvedValue({});
         osgiService.setPreference.mockResolvedValue({});
         osgiService.decrypt.mockResolvedValue({});
@@ -25,13 +25,13 @@ describe('useOsgiConfigs', () => {
     });
 
     it('fetched files on mount', async () => {
-        jest.useFakeTimers();
+        vi.useFakeTimers();
         osgiService.getAll.mockResolvedValue({ files: [{ name: 'test.cfg' }], uiConfig: { visualFormattingControlsEnabled: false } });
 
         const { result } = renderHook(() => useOsgiConfigs());
 
         await act(async () => {
-            jest.advanceTimersByTime(500);
+            vi.advanceTimersByTime(500);
             await Promise.resolve();
             await Promise.resolve();
         });
@@ -39,11 +39,11 @@ describe('useOsgiConfigs', () => {
         expect(result.current.loadingFiles).toBe(false);
         expect(result.current.files).toEqual([{ name: 'test.cfg' }]);
         expect(osgiService.getAll).toHaveBeenCalled();
-        jest.useRealTimers();
+        vi.useRealTimers();
     });
 
     it('keeps visual formatting controls disabled and comments hidden by default', async () => {
-        jest.useFakeTimers();
+        vi.useFakeTimers();
         osgiService.getAll.mockResolvedValue({ files: [{ name: 'test.cfg' }], uiConfig: { visualFormattingControlsEnabled: false } });
         osgiService.getPreference
             .mockResolvedValueOnce({})
@@ -53,7 +53,7 @@ describe('useOsgiConfigs', () => {
         const { result } = renderHook(() => useOsgiConfigs());
 
         await act(async () => {
-            jest.advanceTimersByTime(500);
+            vi.advanceTimersByTime(500);
             await Promise.resolve();
             await Promise.resolve();
         });
@@ -61,18 +61,18 @@ describe('useOsgiConfigs', () => {
         expect(result.current.visualFormattingControlsEnabled).toBe(false);
         expect(result.current.showComments).toBe(false);
         expect(result.current.showEmptyLines).toBe(false);
-        jest.useRealTimers();
+        vi.useRealTimers();
     });
 
     it('handleDeleteFile calls service and refreshes', async () => {
-        jest.useFakeTimers();
+        vi.useFakeTimers();
         osgiService.getAll.mockResolvedValue({ files: [] });
         osgiService.delete.mockResolvedValue({});
 
         const { result } = renderHook(() => useOsgiConfigs());
 
         await act(async () => {
-            jest.advanceTimersByTime(500);
+            vi.advanceTimersByTime(500);
             await Promise.resolve();
             await Promise.resolve();
         });
@@ -99,7 +99,7 @@ describe('useOsgiConfigs', () => {
         // Wait, handleDeleteFile calls `fetchFiles()` directly, which is `const fetchFiles = useCallback(...)`.
         // So it should be immediate.
         expect(osgiService.getAll).toHaveBeenCalledTimes(2); // Initial load + refresh
-        jest.useRealTimers();
+        vi.useRealTimers();
     });
 
     it('handleSave calls service', async () => {

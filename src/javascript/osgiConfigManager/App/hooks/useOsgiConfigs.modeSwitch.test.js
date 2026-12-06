@@ -6,11 +6,11 @@ import { osgiService } from '../api/osgiService';
 // loaded those properties are empty, so a quick switch showed an empty editor, and saving it
 // then wiped the file. The switch is therefore refused until the load has finished.
 
-jest.mock('../api/osgiService');
-jest.mock('./useToast', () => ({
-    useToast: () => ({ success: jest.fn(), error: jest.fn(), warning: jest.fn() })
+vi.mock('../api/osgiService');
+vi.mock('./useToast', () => ({
+    useToast: () => ({ success: vi.fn(), error: vi.fn(), warning: vi.fn() })
 }));
-jest.mock('react-i18next', () => ({
+vi.mock('react-i18next', () => ({
     useTranslation: () => ({ t: (key) => key })
 }));
 
@@ -24,7 +24,7 @@ const deferred = () => {
 
 describe('useOsgiConfigs — editor mode switch while a file loads', () => {
     beforeEach(() => {
-        jest.clearAllMocks();
+        vi.clearAllMocks();
         osgiService.getPreference.mockImplementation(key =>
             Promise.resolve(key === 'osgiEditorMode' ? { value: 'visual' } : {}));
         osgiService.setPreference.mockResolvedValue({});
