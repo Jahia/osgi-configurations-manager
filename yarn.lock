@@ -100,6 +100,101 @@
   dependencies:
     react-day-picker "10.0.1"
 
+"@dprint/android-arm64@0.66.1":
+  version "0.66.1"
+  resolved "https://registry.yarnpkg.com/@dprint/android-arm64/-/android-arm64-0.66.1.tgz#281bd5dbeb73ded625b76c6e07331a71cc9542a3"
+  integrity sha512-GPJaxABu/MfVO3auWG4q17LPPj4C+dUCLU76Hlxh/IMiMbwrrb84DfivJo1eRZ3SwMm4hdjVXOu3sjbxt+cz+g==
+
+"@dprint/android-x64@0.66.1":
+  version "0.66.1"
+  resolved "https://registry.yarnpkg.com/@dprint/android-x64/-/android-x64-0.66.1.tgz#27d7f9a749b87d5551b92e585a1cc535893f643a"
+  integrity sha512-VTJaEhDihYdC+k7gRuh61uQQ2Sg+6LpByftzsO3jBSkJHHHuBOT955qNb8VLaydnkIK0m0vK4w43rdFnfu5k9Q==
+
+"@dprint/darwin-arm64@0.66.1":
+  version "0.66.1"
+  resolved "https://registry.yarnpkg.com/@dprint/darwin-arm64/-/darwin-arm64-0.66.1.tgz#18274e68b6bf60571c024f9194d8539927f57fff"
+  integrity sha512-c7t0IA5uLzuek1L5xsHqjkBUxACOt1eh1tE9hVgGikAoar8USRoj9b+FimNXPPf6gUKdSUbMn6V6JfLE9usYGw==
+
+"@dprint/darwin-x64@0.66.1":
+  version "0.66.1"
+  resolved "https://registry.yarnpkg.com/@dprint/darwin-x64/-/darwin-x64-0.66.1.tgz#07034a54e92f435902858d16a610431751a788c2"
+  integrity sha512-NANJBz7JOga65tWBbJNwfVFlCOYFg1dHYIlqYn5IBcxXNrJmPm1eXl2Yh10L+oNpj0cGH3JvmSAcvVEkAjWD+A==
+
+"@dprint/freebsd-arm64@0.66.1":
+  version "0.66.1"
+  resolved "https://registry.yarnpkg.com/@dprint/freebsd-arm64/-/freebsd-arm64-0.66.1.tgz#34f9f5ce8168070a4d7b69d0e3c4ab41b6f0a922"
+  integrity sha512-8NpAJT99g/Z5S3nPFZkTKfytoMtKHwoIMLseqMqjUuE24LzhehtNbCTLmmX7EgyCHP/8cfL8/LC277vCcYZFlQ==
+
+"@dprint/freebsd-x64@0.66.1":
+  version "0.66.1"
+  resolved "https://registry.yarnpkg.com/@dprint/freebsd-x64/-/freebsd-x64-0.66.1.tgz#00c80781fc4d2132d2c29977106a80a1390dda4b"
+  integrity sha512-0Us23X7CFhmzR6c8jSjRSms58rVgsncebIEHzZgPpPNr4mPVhGxmCsvcn952UzEJACwBaBbsl3sO79MNFkU4Pg==
+
+"@dprint/linux-arm64-glibc@0.66.1":
+  version "0.66.1"
+  resolved "https://registry.yarnpkg.com/@dprint/linux-arm64-glibc/-/linux-arm64-glibc-0.66.1.tgz#8af655e0b0caf8c3880ff2fe95c2537f41368806"
+  integrity sha512-7LUmlw/k2eNvgxKs5Yg2unCmL9dnWccv/Oczxd+lHxhH6nBDaB5gj+FISk2XcQET89+EQfM5uEI2/wcA1KZCvw==
+
+"@dprint/linux-arm64-musl@0.66.1":
+  version "0.66.1"
+  resolved "https://registry.yarnpkg.com/@dprint/linux-arm64-musl/-/linux-arm64-musl-0.66.1.tgz#490eb461a877dcd518fb0fdd3ac6ca98d13cfeef"
+  integrity sha512-x2+QDCkrJrPPjcIT3fEH3z+mvk6HDP6bQlHcp+3ZTfzDxPNkkjtO//9TUBAn/2k8qEtXt5U96kwrpuWai++vmA==
+
+"@dprint/linux-loong64-glibc@0.66.1":
+  version "0.66.1"
+  resolved "https://registry.yarnpkg.com/@dprint/linux-loong64-glibc/-/linux-loong64-glibc-0.66.1.tgz#5ed715c2503beb51a88e4e443dfb20c40a53159f"
+  integrity sha512-n6tYDat88In0yoB2kh58ERcxkpbKwPJ1uGQ/VFxWpJI5dkGgJuNG66/LKfSwrorUcbOZWCUxh3+C1onQ9ihGPw==
+
+"@dprint/linux-loong64-musl@0.66.1":
+  version "0.66.1"
+  resolved "https://registry.yarnpkg.com/@dprint/linux-loong64-musl/-/linux-loong64-musl-0.66.1.tgz#1412587c3721cf3c69ed70db3dc6dbdf0fa0f0c0"
+  integrity sha512-yh+VHuJsGaIPJjri4XPmhyeqC790L/JBj0nDoWE6CgwGLO5p3E+3tFn4gaSxaBC6vMzJbdZc0NF8FISqpSl7bg==
+
+"@dprint/linux-ppc64-glibc@0.66.1":
+  version "0.66.1"
+  resolved "https://registry.yarnpkg.com/@dprint/linux-ppc64-glibc/-/linux-ppc64-glibc-0.66.1.tgz#0ef30a5fa6404bba172d7470ed4ea96f0a6e9a6c"
+  integrity sha512-MAFzGht1ZK4IYoCL5Zhctd99L2c4wWafoc+quW53Vi3O37U2FqWgcO0wGuv54hnZQpBtQF5p4xz86pmoeBJPQg==
+
+"@dprint/linux-ppc64-musl@0.66.1":
+  version "0.66.1"
+  resolved "https://registry.yarnpkg.com/@dprint/linux-ppc64-musl/-/linux-ppc64-musl-0.66.1.tgz#6a4183b6ff6133d3d9fbd8577bb695eb2b23f079"
+  integrity sha512-ZemBc54AUSW55otn5xV8rgV85gTF5sB8hNv7J6ev09e6OtomJix7QmkRF4OSeBUX4uNJJMmlzb7UusXLLYBvNA==
+
+"@dprint/linux-riscv64-glibc@0.66.1":
+  version "0.66.1"
+  resolved "https://registry.yarnpkg.com/@dprint/linux-riscv64-glibc/-/linux-riscv64-glibc-0.66.1.tgz#cae54604d850b911c7af3bf39953c444997cf32f"
+  integrity sha512-PzahQifmDVZOm+wc/ilWUgGqtSA0TYbQz1l6gTBPwY2yOPhaebOWT74zq4Qa8jlEHACcEnJ3mz8HtAS9F7B8gQ==
+
+"@dprint/linux-riscv64-musl@0.66.1":
+  version "0.66.1"
+  resolved "https://registry.yarnpkg.com/@dprint/linux-riscv64-musl/-/linux-riscv64-musl-0.66.1.tgz#1a5c44e96d954261b94c0c9ce84a113a98cb648d"
+  integrity sha512-SPC6j12A1gks3ziWFcQfHx0JEiO9LF9BA/tKUAPwSQBh3q0Me8Z2BtESpXvbvEsnobT/m+aoiBNxyGU2cR1vtQ==
+
+"@dprint/linux-s390x-glibc@0.66.1":
+  version "0.66.1"
+  resolved "https://registry.yarnpkg.com/@dprint/linux-s390x-glibc/-/linux-s390x-glibc-0.66.1.tgz#baa9066870e29fd464063c363b3d3ae7503bd075"
+  integrity sha512-D2XR+uDVmBrZtNVf4S7ljndDhdDz2ncjazW4VTh/mgx07/ZHUjHIo5ELICcdlofYbQtLIIiMsU9VKo1yoD+M/g==
+
+"@dprint/linux-x64-glibc@0.66.1":
+  version "0.66.1"
+  resolved "https://registry.yarnpkg.com/@dprint/linux-x64-glibc/-/linux-x64-glibc-0.66.1.tgz#f896586fd60317282f140abc683a5e2ea4d52679"
+  integrity sha512-M+oqM1tNLCqXTg3ZDUXkXCBsUyARvrigi+5X0QDw+OvBtUx0gtreKDSubdks7wSB86JxMmXZiglVv97CNR43Ng==
+
+"@dprint/linux-x64-musl@0.66.1":
+  version "0.66.1"
+  resolved "https://registry.yarnpkg.com/@dprint/linux-x64-musl/-/linux-x64-musl-0.66.1.tgz#0d2c2225f96174877a1f7cb648f2f1ec0f63c512"
+  integrity sha512-Hec472HVeBKirI48nG04Ue41oUrb3kn2d9GzOvyedJknt0maBiscPJHoOe0Fe4IO5iyq66fXJ/4wrxHGxHZTKQ==
+
+"@dprint/win32-arm64@0.66.1":
+  version "0.66.1"
+  resolved "https://registry.yarnpkg.com/@dprint/win32-arm64/-/win32-arm64-0.66.1.tgz#9b1ee95c531e7cb653f53ad04ffaadf3281e2b6f"
+  integrity sha512-Gqwu7lHQ8LRd/N+PAFuCHQcKuXrUtCmaJfkVZ5cwZ40cfmNbF7pa7KcreTN1CuUWzWShE0izAHsBETov4aNtZg==
+
+"@dprint/win32-x64@0.66.1":
+  version "0.66.1"
+  resolved "https://registry.yarnpkg.com/@dprint/win32-x64/-/win32-x64-0.66.1.tgz#c606f54571ed74745b27cdd607c584a6228e16d5"
+  integrity sha512-siKWS3XKE+JXju5kDBD0pZ92nmmEPfgVtHjRxrn3ahtlGXIV+9I4pMNeYfiUb/zBNuNPyMyQBqvpINDb4yNZZw==
+
 "@floating-ui/core@^1.8.0":
   version "1.8.0"
   resolved "https://registry.yarnpkg.com/@floating-ui/core/-/core-1.8.0.tgz#d01c0bbea02e4a57f6fd7d5de6fc2c5c7dca40e1"
@@ -647,23 +742,10 @@ asynckit@^0.4.0:
   resolved "https://registry.npmjs.org/asynckit/-/asynckit-0.4.0.tgz"
   integrity sha512-Oei9OH4tRh0YqU3GxhX79dM/mwVgvbZJaSNaRk+bshkj0S5cfHcgYakreBjrHwatXKbz+IoIdYLxrKim2MjW0Q==
 
-balanced-match@^1.0.0:
-  version "1.0.2"
-  resolved "https://registry.npmjs.org/balanced-match/-/balanced-match-1.0.2.tgz"
-  integrity sha512-3oSeUO0TMV67hN1AmbXsK4yaqU7tjiHlbxRDZOpH0KW9+CeX4bRAaX0Anxt0tx2MrpRpWwQaPwIlISEJhYU5Pw==
-
 balanced-match@^4.0.2:
   version "4.0.4"
   resolved "https://registry.yarnpkg.com/balanced-match/-/balanced-match-4.0.4.tgz#bfb10662feed8196a2c62e7c68e17720c274179a"
   integrity sha512-BLrgEcRTwX2o6gGxGOCNyMvGSp35YofuYzw9h1IMTRmKqttAZZVU67bdb9Pr2vUHA8+j3i2tJfjO6C6+4myGTA==
-
-brace-expansion@^1.1.7:
-  version "1.1.21"
-  resolved "https://registry.yarnpkg.com/brace-expansion/-/brace-expansion-1.1.21.tgz#edf4fab5c64d051aea5a8def49aba1c7522279f3"
-  integrity sha512-9zeA+KLZNNzglF2TPKRQEDyx6Yby7daAkuy8MiPzpXPsYDWi/DRM8jmwUDxokQjYqBpv5DgPiwD4h4ZZSy1Ujw==
-  dependencies:
-    balanced-match "^1.0.0"
-    concat-map "0.0.1"
 
 brace-expansion@^5.0.12:
   version "5.0.12"
@@ -701,11 +783,6 @@ combined-stream@^1.0.8:
   integrity sha512-FQN4MRfuJeHf7cBbBMJFXhKSDq+2kAArBlmRBvcvFE5BB1HZKXtSFASDhdlz9zOYwxh8lDdnvmMOe/+5cdoEdg==
   dependencies:
     delayed-stream "~1.0.0"
-
-concat-map@0.0.1:
-  version "0.0.1"
-  resolved "https://registry.npmjs.org/concat-map/-/concat-map-0.0.1.tgz"
-  integrity sha512-/Srv4dswyQNBfohGpz9o6Yb3Gz3SrUDqBH5rTuhGR7ahtlbYKnVxw2bCFMRljaA7EXHaXZ8wsHdodFvbkhKmqg==
 
 css.escape@^1.5.1:
   version "1.5.1"
@@ -791,6 +868,31 @@ dompurify@3.4.15, dompurify@^3.4.17:
   integrity sha512-9fRTM0QJhaSDzR2y4Ym59AW3J3wvNIsQrFQmDilCsExEA/Daks2t5UXh75tE38PB7v8S2/3+JP1UT89Zo9YvEg==
   optionalDependencies:
     "@types/trusted-types" "^2.0.7"
+
+dprint@0.66.1:
+  version "0.66.1"
+  resolved "https://registry.yarnpkg.com/dprint/-/dprint-0.66.1.tgz#ed876da955aa3acba45e90587687e23054c9c224"
+  integrity sha512-7jeiLvPfl16qeue6Tt2HmDgvyosH5XzZ6BVTRfNysydXFPTfzrjrrwXSY8aqBMdW6hGf0PDX4Gh7Cv1tcaitQg==
+  optionalDependencies:
+    "@dprint/android-arm64" "0.66.1"
+    "@dprint/android-x64" "0.66.1"
+    "@dprint/darwin-arm64" "0.66.1"
+    "@dprint/darwin-x64" "0.66.1"
+    "@dprint/freebsd-arm64" "0.66.1"
+    "@dprint/freebsd-x64" "0.66.1"
+    "@dprint/linux-arm64-glibc" "0.66.1"
+    "@dprint/linux-arm64-musl" "0.66.1"
+    "@dprint/linux-loong64-glibc" "0.66.1"
+    "@dprint/linux-loong64-musl" "0.66.1"
+    "@dprint/linux-ppc64-glibc" "0.66.1"
+    "@dprint/linux-ppc64-musl" "0.66.1"
+    "@dprint/linux-riscv64-glibc" "0.66.1"
+    "@dprint/linux-riscv64-musl" "0.66.1"
+    "@dprint/linux-s390x-glibc" "0.66.1"
+    "@dprint/linux-x64-glibc" "0.66.1"
+    "@dprint/linux-x64-musl" "0.66.1"
+    "@dprint/win32-arm64" "0.66.1"
+    "@dprint/win32-x64" "0.66.1"
 
 dunder-proto@^1.0.1:
   version "1.0.1"
@@ -1227,13 +1329,6 @@ minimatch@*, minimatch@^11.0.1:
   dependencies:
     "@isaacs/nonrecursive-glob-match" "^1.1.0"
     brace-expansion "^5.0.12"
-
-minimatch@^3.1.4:
-  version "3.1.5"
-  resolved "https://registry.yarnpkg.com/minimatch/-/minimatch-3.1.5.tgz#580c88f8d5445f2bd6aa8f3cadefa0de79fbd69e"
-  integrity sha512-VgjWUsnnT6n+NUk6eZq77zeFdpW2LWDzP6zFGrCbHXiYNul5Dzqk2HHQ5uFH2DNW5Xbp8+jVzaeNt94ssEEl4w==
-  dependencies:
-    brace-expansion "^1.1.7"
 
 minimist@^1.2.8:
   version "1.2.8"

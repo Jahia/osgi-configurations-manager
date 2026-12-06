@@ -37,6 +37,7 @@
         "@types/minimatch": "^6.0.0",
         "@types/react": "~18.3",
         "@types/react-dom": "~18.3",
+        "dprint": "0.66.1",
         "emoji-regex": "^11.0.0",
         "gql.tada": "^1.11.6",
         "i18next": "23.16.8",

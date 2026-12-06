@@ -1,77 +1,77 @@
 /* The sidebar Paper: padding and background stay inline, as Moonstone's paper classes set them. */
 .panel {
-    display: flex;
-    flex-direction: column;
-    height: 100%;
+  display: flex;
+  flex-direction: column;
+  height: 100%;
 }
 
 .deepSearchRow {
-    display: flex;
-    align-items: center;
-    gap: 8px;
-    margin-left: 2px;
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  margin-left: 2px;
 }
 
 .deepSearchToggle {
-    display: flex;
-    align-items: center;
+  display: flex;
+  align-items: center;
 }
 
 .loadingRow {
-    display: flex;
-    justify-content: flex-start;
-    margin-bottom: 8px;
+  display: flex;
+  justify-content: flex-start;
+  margin-bottom: 8px;
 }
 
 .noMatch {
-    color: color-mix(in srgb, var(--color-gray_dark) 80%, var(--color-white));
-    padding: 8px 4px;
+  color: color-mix(in srgb, var(--color-gray_dark) 80%, var(--color-white));
+  padding: 8px 4px;
 }
 
 .fileList {
-    flex: 1;
-    overflow-y: auto;
+  flex: 1;
+  overflow-y: auto;
 }
 
 .table {
-    width: 100%;
-    table-layout: fixed;
-    overflow: hidden;
+  width: 100%;
+  table-layout: fixed;
+  overflow: hidden;
 }
 
 .row {
-    cursor: pointer;
+  cursor: pointer;
 }
 
 /* The dot starts 10px in: at the edge, the list's focus ring (6px with its white inner edge) and
    the active option's ring covered it. */
 .statusCell {
-    display: flex;
-    align-items: center;
-    justify-content: flex-start;
-    box-sizing: border-box;
-    width: 100%;
-    padding-left: 10px;
-    min-height: 48px;
+  display: flex;
+  align-items: center;
+  justify-content: flex-start;
+  box-sizing: border-box;
+  width: 100%;
+  padding-left: 10px;
+  min-height: 48px;
 }
 
 .nameCell {
-    display: flex;
-    align-items: center;
-    gap: 10px;
-    width: 100%;
-    min-width: 0;
-    min-height: 48px;
-    padding-right: 4px;
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  width: 100%;
+  min-width: 0;
+  min-height: 48px;
+  padding-right: 4px;
 }
 
 .nameWrapper {
-    flex: 1;
-    display: flex;
-    align-items: center;
+  flex: 1;
+  display: flex;
+  align-items: center;
 }
 
 .unsavedMark {
-    font-weight: bold;
-    flex-shrink: 0;
+  font-weight: bold;
+  flex-shrink: 0;
 }

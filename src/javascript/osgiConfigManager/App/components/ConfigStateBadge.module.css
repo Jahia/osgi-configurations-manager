@@ -1,7 +1,7 @@
 .chip {
-    flex-shrink: 0;
+  flex-shrink: 0;
 }
 
 .compactChip {
-    display: flex;
+  display: flex;
 }

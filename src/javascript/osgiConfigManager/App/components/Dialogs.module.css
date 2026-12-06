@@ -1,129 +1,129 @@
 .bodyStack {
-    display: flex;
-    flex-direction: column;
-    gap: var(--spacing-large);
+  display: flex;
+  flex-direction: column;
+  gap: var(--spacing-large);
 }
 
 .section {
-    display: flex;
-    flex-direction: column;
-    gap: var(--spacing-small);
+  display: flex;
+  flex-direction: column;
+  gap: var(--spacing-small);
 }
 
 .list {
-    max-height: 320px;
-    overflow: auto;
-    border: 1px solid var(--color-gray_light40);
-    border-radius: var(--border-radius-default);
-    background: var(--color-gray_light_plain20);
-    display: flex;
-    flex-direction: column;
+  max-height: 320px;
+  overflow: auto;
+  border: 1px solid var(--color-gray_light40);
+  border-radius: var(--border-radius-default);
+  background: var(--color-gray_light_plain20);
+  display: flex;
+  flex-direction: column;
 }
 
 .factoryList {
-    max-height: 220px;
-    overflow: auto;
-    border: 1px solid var(--color-gray_light40);
-    border-radius: var(--border-radius-default);
-    background: var(--color-gray_light_plain20);
-    display: flex;
-    flex-direction: column;
+  max-height: 220px;
+  overflow: auto;
+  border: 1px solid var(--color-gray_light40);
+  border-radius: var(--border-radius-default);
+  background: var(--color-gray_light_plain20);
+  display: flex;
+  flex-direction: column;
 }
 
 .instancesList {
-    max-height: 140px;
-    overflow: auto;
-    border: 1px solid var(--color-gray_light40);
-    border-radius: var(--border-radius-default);
-    background: var(--color-gray_light_plain20);
+  max-height: 140px;
+  overflow: auto;
+  border: 1px solid var(--color-gray_light40);
+  border-radius: var(--border-radius-default);
+  background: var(--color-gray_light_plain20);
 }
 
 .plainList {
-    list-style: none;
-    margin: 0;
-    padding: 0;
+  list-style: none;
+  margin: 0;
+  padding: 0;
 }
 
 .factoryDetails {
-    border: 1px solid var(--color-gray_light40);
-    border-radius: var(--border-radius-default);
-    padding: var(--spacing-medium);
-    background: var(--color-white);
-    display: flex;
-    flex-direction: column;
-    gap: var(--spacing-medium);
+  border: 1px solid var(--color-gray_light40);
+  border-radius: var(--border-radius-default);
+  padding: var(--spacing-medium);
+  background: var(--color-white);
+  display: flex;
+  flex-direction: column;
+  gap: var(--spacing-medium);
 }
 
 .headerWrapper {
-    position: relative;
+  position: relative;
 }
 
 /* Rendered after the footer (see the Modal), so absolutely placed over the header. */
 .closeButton {
-    position: absolute;
-    top: var(--spacing-medium);
-    right: var(--spacing-medium);
-    z-index: 1;
+  position: absolute;
+  top: var(--spacing-medium);
+  right: var(--spacing-medium);
+  z-index: 1;
 }
 
 /* danger_dark, as danger was 3.68:1 (WCAG 1.4.3). */
 .fieldError {
-    color: var(--color-danger_dark);
+  color: var(--color-danger_dark);
 }
 
 .submitError {
-    color: var(--color-danger_dark);
-    margin-top: var(--spacing-medium);
+  color: var(--color-danger_dark);
+  margin-top: var(--spacing-medium);
 }
 
 .emptyListItem {
-    padding: var(--spacing-medium);
+  padding: var(--spacing-medium);
 }
 
 /* The selected card has a bar on its left edge, not only a tint (WCAG 1.4.11: 8.3:1); a border,
    not a box-shadow, so that it survives forced colours. */
 .option {
-    padding: var(--spacing-medium);
-    padding-left: calc(var(--spacing-medium) - 4px);
-    border-bottom: 1px solid var(--color-gray_light40);
-    border-left: 4px solid transparent;
-    background: transparent;
-    cursor: pointer;
-    display: flex;
-    align-items: flex-start;
-    gap: var(--spacing-small);
+  padding: var(--spacing-medium);
+  padding-left: calc(var(--spacing-medium) - 4px);
+  border-bottom: 1px solid var(--color-gray_light40);
+  border-left: 4px solid transparent;
+  background: transparent;
+  cursor: pointer;
+  display: flex;
+  align-items: flex-start;
+  gap: var(--spacing-small);
 }
 
 /* After .option, which it overrides. */
 .optionSelected {
-    border-left-color: var(--color-accent_dark_contrast);
-    background: var(--color-accent_light_plain20);
+  border-left-color: var(--color-accent_dark_contrast);
+  background: var(--color-accent_light_plain20);
 }
 
 .radio {
-    accent-color: var(--color-accent_dark);
+  accent-color: var(--color-accent_dark);
 }
 
 .optionText {
-    display: flex;
-    flex-direction: column;
-    gap: 4px;
-    min-width: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+  min-width: 0;
 }
 
 .breakWord {
-    word-break: break-word;
+  word-break: break-word;
 }
 
 /* gray_dark is opaque (12.9:1); the 20/40/60 variants are alpha and fail 4.5:1. */
 .description {
-    color: var(--color-gray_dark);
+  color: var(--color-gray_dark);
 }
 
 .existingInstance {
-    padding: 10px 12px;
-    border-bottom: 1px solid var(--color-gray_light40);
-    display: flex;
-    flex-direction: column;
-    gap: 2px;
+  padding: 10px 12px;
+  border-bottom: 1px solid var(--color-gray_light40);
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
 }
