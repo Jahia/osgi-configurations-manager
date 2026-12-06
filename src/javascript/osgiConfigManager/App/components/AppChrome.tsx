@@ -47,7 +47,7 @@ export const scrollBehavior = () => (
     typeof window !== 'undefined' && window.matchMedia && window.matchMedia('(prefers-reduced-motion: reduce)').matches ? 'auto' : 'smooth'
 );
 
-const BANNER_VARIANTS: Record<string, {background: string; border: string}> = {
+const BANNER_VARIANTS: Record<Exclude<Tone, 'success'>, {background: string; border: string}> = {
     error: {
         background: 'var(--color-danger_plain20)',
         border: 'var(--color-danger40)'
@@ -75,8 +75,8 @@ export const InlineLoader = ({label, dataCy}: {label?: string; dataCy?: string})
 // caller puts it in a live region that is already there (index.tsx).
 export const StatusBanner = ({tone = 'info', message, dataCy}: {tone?: Exclude<Tone, 'success'>; message: React.ReactNode; dataCy?: string}) => {
     const {t} = useTranslation('osgi-configurations-manager');
-    const variant = BANNER_VARIANTS[tone] || BANNER_VARIANTS.info;
-    const severity = SEVERITY_STYLES[tone] || SEVERITY_STYLES.info;
+    const variant = BANNER_VARIANTS[tone];
+    const severity = SEVERITY_STYLES[tone];
     const Icon = severity.icon;
 
     return (
