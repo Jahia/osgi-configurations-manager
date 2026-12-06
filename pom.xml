@@ -40,7 +40,7 @@
     </licenses>
 
     <properties>
-        <jahia-depends>default,jcontent=3.5.0,graphql-dxm-provider</jahia-depends>
+        <jahia-depends>default,app-shell=4.0,jcontent=3.5.0,graphql-dxm-provider</jahia-depends>
         <jahia-module-type>system</jahia-module-type>
         <jahia-deploy-on-site>system</jahia-deploy-on-site>
         <yarn.arguments>build</yarn.arguments>

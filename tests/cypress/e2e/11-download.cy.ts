@@ -2,7 +2,7 @@ import {cleanupFiles} from './osgiTestUtils';
 
 /**
  * S52 (G29) — Download a configuration file from the toolbar (F26). The client builds a Blob from
- * the current rawContent and triggers an anchor download (index.jsx handleDownloadSelectedFile).
+ * the current rawContent and triggers an anchor download (App/index.tsx handleDownloadSelectedFile).
  * We spy on URL.createObjectURL to capture the Blob and assert its content + the download filename.
  */
 

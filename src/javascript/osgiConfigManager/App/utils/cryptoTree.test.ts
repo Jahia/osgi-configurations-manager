@@ -1,13 +1,14 @@
+import type { Mocked } from 'vitest';
 import { countUndecryptedLeaves, decryptTree, encryptTree, forgetKnownPlaintexts, lookupKnownPlaintext, rememberPlaintext } from './cryptoTree';
 import { osgiService } from '../api/osgiService';
 
-jest.mock('../api/osgiService');
+vi.mock('../api/osgiService');
 
-const mockedService = osgiService as jest.Mocked<typeof osgiService>;
+const mockedService = osgiService as Mocked<typeof osgiService>;
 
 describe('cryptoTree', () => {
     beforeEach(() => {
-        jest.clearAllMocks();
+        vi.clearAllMocks();
         forgetKnownPlaintexts();
     });
 
@@ -50,7 +51,7 @@ describe('cryptoTree', () => {
 
         it('invokes onError and leaves the value when decryption fails', async () => {
             mockedService.decrypt.mockRejectedValue(new Error('boom'));
-            const onError = jest.fn();
+            const onError = vi.fn();
             const tree = { p: { isLeaf: true, encrypted: true, value: 'ENC(x)' } };
 
             await decryptTree(tree, 'f.cfg', onError);
@@ -131,7 +132,7 @@ describe('cryptoTree', () => {
 
         it('invokes onError and keeps plaintext when encryption fails', async () => {
             mockedService.encrypt.mockRejectedValue(new Error('no key'));
-            const onError = jest.fn();
+            const onError = vi.fn();
             const input = { p: { isLeaf: true, encrypted: true, value: 'secret' } };
 
             const result = await encryptTree(input, 'a.cfg', onError);

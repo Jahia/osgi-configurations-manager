@@ -31,8 +31,8 @@ jobs:
           distribution: temurin
           cache: maven
 
-      # Matches <nodeVersion>/<yarnVersion> in pom.xml so the Jest run here and
-      # the webpack build driven by frontend-maven-plugin agree.
+      # Matches <nodeVersion>/<yarnVersion> in pom.xml so the unit tests here and
+      # the Vite build driven by frontend-maven-plugin agree.
       - uses: actions/setup-node@v7
         with:
           # Kept in step with <nodeVersion> in pom.xml: frontend-maven-plugin downloads its own
@@ -43,11 +43,33 @@ jobs:
       - name: Install frontend dependencies
         run: yarn install --frozen-lockfile
 
-      - name: Jest
-        run: npx jest --ci
+      # tsc types an unknown field as unknown and fails only where the code reads it: this refuses
+      # each graphql() document that schema.graphql does not validate. `yarn typecheck` runs tsc.
+      - name: GraphQL operations
+        run: yarn gql:check
+
+      # The tsc error count is a trend, not a gate: type errors never fail the job, and the step
+      # writes their count to the job summary. It fails only when tsc did not run.
+      - name: Type check (trend)
+        run: |
+          status=0
+          yarn --silent typecheck > tsc.log 2>&1 || status=$?
+          count=$(grep -c 'error TS' tsc.log || true)
+          if [ "$status" -ne 0 ] && [ "$count" -eq 0 ]; then
+            echo "tsc did not run (exit $status)" | tee -a "$GITHUB_STEP_SUMMARY"
+            tail -n 20 tsc.log
+            exit 1
+          fi
+          echo "tsc: ${count} errors" | tee -a "$GITHUB_STEP_SUMMARY"
+
+      - name: Lint
+        run: yarn lint
+
+      - name: Unit tests
+        run: yarn test
 
       # verify (not test) so the OSGi bundle packaging is exercised too.
-      # This also runs the webpack build via frontend-maven-plugin.
+      # This also runs the Vite build via frontend-maven-plugin.
       - name: Maven verify
         run: mvn -B -ntp verify
       # The CycloneDX SBOM that the build writes, for the sbom job (push to main only).
@@ -70,6 +92,37 @@ jobs:
             target/surefire-reports/
             target/site/jacoco/
           if-no-files-found: ignore
+
+  format:
+    name: Format of added files
+    if: github.event_name == 'pull_request'
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          fetch-depth: 0
+
+      - uses: actions/setup-node@v7
+        with:
+          node-version: '22.22.0'
+          cache: yarn
+
+      - name: Install frontend dependencies
+        run: yarn install --frozen-lockfile
+
+      # dprint.json formats Java through the native palantir-java-format on the PATH.
+      - name: Install palantir-java-format
+        run: |
+          curl -fsSL -o palantir-java-format https://repo1.maven.org/maven2/com/palantir/javaformat/palantir-java-format-native/2.103.0/palantir-java-format-native-2.103.0-nativeImage-linux-glibc_x86-64.bin
+          echo "a121c1a7c0e1608b5d6ed3d7f4a3fbb01eb9d2f3f58f2d497f1284f801ae1896  palantir-java-format" | sha256sum -c -
+          chmod +x palantir-java-format
+          sudo mv palantir-java-format /usr/local/bin/
+
+      # Only the files that the pull request adds: the existing files keep their format.
+      # bash sets pipefail, so a failing git diff fails the step instead of checking nothing.
+      - name: dprint check
+        shell: bash
+        run: git diff -z --name-only --diff-filter=A "origin/${{ github.base_ref }}...HEAD" | xargs -0 -r yarn --silent dprint check --allow-no-files
 
   sbom:
     name: SBOM processing

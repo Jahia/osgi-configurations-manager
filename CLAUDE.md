@@ -84,10 +84,10 @@ a change appears to require relaxing one, that comment is the thing to read firs
   the text that is saved.
 - **The YAML worker never comes from `window.MonacoEnvironment`.** That global is one slot for the
   page, and another module bundling Monaco may set it first; its workers speak its Monaco version.
-  The vendored `monaco-worker-manager` starts the worker through the factory `MonacoEditor.jsx`
+  The vendored `monaco-worker-manager` starts the worker through the factory `MonacoEditor.tsx`
   registers with `setWorkerFactory` (`utils/monacoWorkers`). When it read the global, a module set
   before ours silently turned off live YAML validation after the move to Monaco 0.57.
-- **The translations come with the build.** `bundledTranslations.js` adds the locale of the user
+- **The translations come with the build.** `bundledTranslations.ts` adds the locale of the user
   (and English) from hashed chunks over what Jahia fetched from `javascript/locales/<lng>.json`, a
   URL a CDN may keep across versions. A new label only needs its key in every locale file; do not
   drop the bundled load, or the next release shows keys again behind a stale CDN (1.2.1).
@@ -112,21 +112,25 @@ a change appears to require relaxing one, that comment is the thing to read firs
 
 Three checks pass on code that is broken in the browser, and each cost real time to learn:
 
-- **`ci.yml` never starts Cypress.** It runs Jest and `mvn verify`. A change touching `tests/`
+- **`ci.yml` never starts Cypress.** It runs Vitest and `mvn verify`. A change touching `tests/`
   or the compiled bundle can show a green tick and be completely broken. The e2e workflow is the
   only check that means anything there: `gh workflow run e2e.yml --ref <branch>`.
-- **The bundle can fail only at runtime.** Babel 8's automatic JSX runtime compiled imports of
-  `react/jsx-runtime`, which Jahia's app-shell does not share, so the build succeeded and the app
-  died on first render. React version was irrelevant — the subpath is simply not shared.
-  `babel.config.js` pins `runtime: 'classic'` and `babel-config.test.js` guards it.
+- **The bundle can fail only at runtime.** Under webpack, Babel 8's automatic JSX runtime compiled
+  imports of `react/jsx-runtime`, which the webpack federation did not share, so the build
+  succeeded and the app died on first render. `@jahia/vite-federation-plugin` 0.2.1 shares
+  `react/jsx-runtime` and `react/jsx-dev-runtime` from the host `react` (`getShared` in its
+  `dist/shared.js`), and the bundled Moonstone imports them; the e2e suite passed on app-shell
+  4.0.0. The module's own code keeps the classic runtime, so it needs only the shared `react`
+  entry: `vite.config.ts` pins it for the bundle and fails the build when a source file imports
+  `react/jsx-runtime`, `vitest.config.ts` pins it for the unit tests, and `jsxRuntime.test.ts`
+  guards both.
 - **A long e2e run means failures, not a hang.** This suite takes ~10 minutes. Failures cost
   retries, screenshots and videos, so a broken run stretches to 20-45. Do not read 20 minutes as
   "stuck"; read it as "specs are failing".
 
-Related trap: **a config change with no effect usually means a second config is winning.** The
-webpack rule used to declare inline `babel-loader` options that shadowed `babel.config.js`
-entirely. When an edit provably changes nothing, compare the built artefact against `main` before
-theorising — `unzip -p <jar> <chunk>` settled it in one command.
+Related trap: **a config change with no effect usually means a second config is winning.** Under
+webpack, an inline `babel-loader` rule shadowed `babel.config.js` entirely. When an edit provably
+changes nothing, compare the built artefact against `main` before theorising — `unzip -p <jar> <chunk>` settled it in one command.
 
 ## Mutating requests
 

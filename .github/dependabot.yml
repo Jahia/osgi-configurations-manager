@@ -25,27 +25,24 @@ updates:
         update-types: ["major"]
     ignore:
       # --- Provided by Jahia's app-shell as SHARED SINGLETONS ---
-      # @jahia/webpack-config declares compatRanges react/react-dom = "16 - 18", and jcontent —
-      # Jahia's own module for 8.2.3.2 — ships react ^18.3.1, i18next ^20.6.1,
-      # react-i18next ^11.7.2 and @jahia/ui-extender ^1.1.1. The shell loads ONE instance of each
-      # for every module, so asking for a version it does not provide breaks module federation at
-      # load time, not at build time: CI stays green and the app fails in the browser. Raise these
-      # only when the platform does.
+      # They are peerDependencies in package.json, with the ranges app-shell 4 provides, and the
+      # devDependencies copy is the oldest version the module supports. The shell loads ONE
+      # instance of each for every module, so asking for a version it does not provide breaks
+      # module federation at load time, not at build time: CI stays green and the app fails in
+      # the browser. Each hold starts at the major after that oldest copy: raise it only when the
+      # oldest app-shell the module supports does.
       - dependency-name: "react"
         versions: [">=19"]
       - dependency-name: "react-dom"
         versions: [">=19"]
       - dependency-name: "i18next"
-        versions: [">=21"]
+        versions: [">=24"]
       - dependency-name: "react-i18next"
-        versions: [">=13"]
+        versions: [">=16"]
       - dependency-name: "@jahia/ui-extender"
-        versions: [">=2"]
+        versions: [">=3"]
       # Other Module Federation shared libs / Jahia packages: majors follow the platform.
       - dependency-name: "@jahia/*"
-        update-types: ["version-update:semver-major"]
-      # Babel 9 is not validated yet (Babel 8 itself needed the classic JSX runtime, see below).
-      - dependency-name: "@babel/*"
         update-types: ["version-update:semver-major"]
 
       # react-test-renderer must match React and @testing-library/react needs React 18+, so both
@@ -54,35 +51,17 @@ updates:
       # (which also needs @testing-library/dom declared explicitly — v16 made it a peer).
 
       # --- Held because the surrounding tooling cannot take them yet ---
-      # TypeScript 7 is the native rewrite and changes the internal API ts-loader reads: the
-      # webpack build dies with "Cannot read properties of undefined (reading 'fileExists')" in
-      # ts-loader's findConfigFile. Lift when ts-loader supports TS 7.
+      # TypeScript 7 is the native rewrite. gql.tada (the ts-plugin of tsconfig.json and
+      # `gql.tada generate-output`) is not validated on it. Lift when gql.tada supports TS 7.
       - dependency-name: "typescript"
         versions: [">=7"]
 
-      # The Babel 8 line is no longer held: the module runs Babel 8 with the classic JSX runtime
-      # pinned in babel.config.js. Babel 8's automatic runtime compiles JSX into imports of
+      # The JSX runtime: Babel 8's automatic runtime compiled JSX into imports of
       # react/jsx-runtime and react/jsx-dev-runtime, which Jahia's app-shell does not share, so
       # the bundle died in the browser with "TypeError: (0 , I.jsxDEV) is not a function". React 18
-      # ships both entry points and did NOT fix it — the subpath is simply not shared. The classic
-      # runtime removes the cause, and babel-config.test.js keeps it that way.
-
-      # ESLint 9 made flat config the default and 10 removed .eslintrc support entirely
-      # ("ESLint couldn't find an eslint.config.* file"). This project lints with .eslintrc.json,
-      # and @jahia/eslint-config still ships eslintrc-style rules. Lift once that config offers a
-      # flat-config entry point and this repo migrates.
-      - dependency-name: "eslint"
-        versions: [">=9"]
-
-      # eslint-plugin-react-hooks 6 exports a flat-config structure that ESLint 8's eslintrc loader
-      # cannot read at all — it dies with "TypeError: Converting circular structure to JSON" on
-      # configs['flat/recommended'], so nothing lints. Version 7 loads but adds set-state-in-effect,
-      # preserve-manual-memoization and refs, which surface 7 real findings in Dialogs.jsx,
-      # CfgMetatypePropertyDialog, MonacoEditor and useOsgiConfigs — worth a focused pass rather
-      # than being rushed through or silenced inside a dependency bump. 4.6.2 is the last version
-      # this repo can load; lift the line together with the ESLint 9 / flat-config migration.
-      - dependency-name: "eslint-plugin-react-hooks"
-        versions: [">=5"]
+      # ships both entry points and did NOT fix it — the subpath is simply not shared. Babel is gone:
+      # oxc compiles JSX with the classic runtime, pinned in vite.config.ts (bundle) and
+      # vitest.config.ts (unit tests), and jsxRuntime.test.ts keeps it that way.
 
   # Cypress end-to-end suite, which has its own manifest.
   - package-ecosystem: "npm"

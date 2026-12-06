@@ -1,0 +1,192 @@
+.root {
+  flex: 1;
+  min-height: 0;
+  min-width: 0;
+  width: 100%;
+  display: flex;
+  flex-direction: column;
+}
+
+.toolbarIcon {
+  width: 16px;
+  height: 16px;
+}
+
+.toolbar {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  padding: 10px 12px;
+  border-bottom: 1px solid var(--color-gray_light40);
+  background-color: var(--color-gray_light_plain20);
+  flex-wrap: wrap;
+}
+
+/* The panel actions of AppChrome, with a tighter gap and wrapping. */
+.toolbarGroup {
+  display: flex;
+  gap: 8px;
+  align-items: center;
+  flex-wrap: wrap;
+}
+
+.divider {
+  width: 1px;
+  height: 20px;
+  background: var(--color-gray_light40);
+}
+
+.surface {
+  flex: 1;
+  min-height: 0;
+  display: flex;
+  gap: 16px;
+  margin-top: 12px;
+}
+
+.surfaceStacked {
+  flex-direction: column;
+}
+
+.mainPanel {
+  flex: 1 1 auto;
+  min-width: 0;
+  border: 1px solid var(--color-gray_light40);
+  border-radius: 6px;
+  overflow: hidden;
+  background: var(--color-white);
+  display: flex;
+  flex-direction: column;
+}
+
+/* Stacked, the editor and the panel share the height: with the editor's 300px kept whole, a short
+   window left the panel no room for a single property. */
+.mainPanelStacked {
+  flex: 1 1 55%;
+  min-height: 180px;
+}
+
+.canvas {
+  flex: 1;
+  min-height: 0;
+  position: relative;
+  background: var(--color-white);
+}
+
+.editorHost {
+  position: absolute;
+  top: 2px;
+  left: 2px;
+  right: 2px;
+  bottom: 2px;
+  overflow: hidden;
+}
+
+.panel {
+  flex: 0 0 340px;
+  width: 340px;
+  min-height: 0;
+  display: flex;
+  flex-direction: column;
+  border: 1px solid var(--color-gray_light40);
+  border-radius: 6px;
+  background: var(--color-white);
+  overflow: hidden;
+}
+
+.panelStacked {
+  flex: 1 1 45%;
+  width: auto;
+  min-height: 140px;
+}
+
+.panelSection {
+  padding: 14px 16px;
+}
+
+.panelDescription {
+  display: block;
+  margin-bottom: 12px;
+}
+
+.panelHeader {
+  padding: 14px 16px;
+  display: flex;
+  justify-content: space-between;
+  align-items: flex-start;
+  gap: 8px;
+  border-bottom: 1px solid var(--color-gray_light40);
+}
+
+.panelTitleBox {
+  min-width: 0;
+  flex: 1;
+}
+
+.panelList {
+  padding: 14px 16px;
+  overflow: auto;
+  min-height: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+  padding-top: 0;
+}
+
+.propertyList {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+}
+
+.propertyCard {
+  border: 1px solid var(--color-gray_light40);
+  border-radius: 6px;
+  padding: 10px;
+}
+
+.propertyCardAvailable {
+  background: #fff;
+}
+
+.propertyCardPresent {
+  background: var(--color-gray_light20);
+}
+
+.propertyCardBody {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+}
+
+.propertyName {
+  min-width: 0;
+  cursor: pointer;
+}
+
+.propertyNamePresent {
+  min-width: 0;
+  cursor: default;
+}
+
+.wrapText {
+  display: block;
+  overflow-wrap: anywhere;
+  word-break: break-word;
+}
+
+.insertRow {
+  display: flex;
+  justify-content: flex-end;
+}
+
+.propertyMeta {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+  margin-top: 8px;
+}

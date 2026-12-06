@@ -71,8 +71,9 @@ source set-env.sh
 
 ## Running on the oldest supported Jahia (8.2.2.x)
 
-The module supports Jahia 8.2.2.3 and later. Jahia 8.2.2.x ships jcontent 3.2.0 while the module
-requires 3.5.0, so use the manifest that upgrades it:
+The module supports Jahia 8.2.2.3 and later. Jahia 8.2.2.x ships jcontent 3.2.0 and app-shell
+3.3.0, while the module requires jcontent 3.5.0 and app-shell 4.0. Use the manifest that installs
+jcontent 3.5.0 and app-shell 4.0.0:
 
 ```bash
 export JAHIA_IMAGE=jahia/jahia-ee:8.2.2.3

@@ -1,0 +1,23 @@
+.root {
+  margin-top: 8px;
+  min-width: 0;
+}
+
+.strongText {
+  color: var(--color-dark);
+}
+
+/* Long symbolic names and versions wrap rather than clip (WCAG 1.4.10). */
+.text {
+  color: color-mix(in srgb, var(--color-gray_dark) 80%, var(--color-white));
+  overflow-wrap: anywhere;
+}
+
+.list {
+  margin: 4px 0 0;
+  padding: 0;
+  list-style: none;
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+}
