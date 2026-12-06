@@ -115,11 +115,14 @@ Three checks pass on code that is broken in the browser, and each cost real time
 - **`ci.yml` never starts Cypress.** It runs Vitest and `mvn verify`. A change touching `tests/`
   or the compiled bundle can show a green tick and be completely broken. The e2e workflow is the
   only check that means anything there: `gh workflow run e2e.yml --ref <branch>`.
-- **The bundle can fail only at runtime.** Babel 8's automatic JSX runtime compiled imports of
-  `react/jsx-runtime`, which Jahia's app-shell does not share, so the build succeeded and the app
-  died on first render. React version was irrelevant — the subpath is simply not shared.
-  `vite.config.ts` pins the classic runtime for the bundle and fails the build when a source file
-  imports `react/jsx-runtime`; `vitest.config.ts` pins it for the unit tests; `jsxRuntime.test.ts`
+- **The bundle can fail only at runtime.** Under webpack, Babel 8's automatic JSX runtime compiled
+  imports of `react/jsx-runtime`, which the webpack federation did not share, so the build
+  succeeded and the app died on first render. `@jahia/vite-federation-plugin` 0.2.1 shares
+  `react/jsx-runtime` and `react/jsx-dev-runtime` from the host `react` (`getShared` in its
+  `dist/shared.js`), and the bundled Moonstone imports them; the e2e suite passed on app-shell
+  4.0.0. The module's own code keeps the classic runtime, so it needs only the shared `react`
+  entry: `vite.config.ts` pins it for the bundle and fails the build when a source file imports
+  `react/jsx-runtime`, `vitest.config.ts` pins it for the unit tests, and `jsxRuntime.test.ts`
   guards both.
 - **A long e2e run means failures, not a hang.** This suite takes ~10 minutes. Failures cost
   retries, screenshots and videos, so a broken run stretches to 20-45. Do not read 20 minutes as

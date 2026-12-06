@@ -54,7 +54,8 @@ const monacoWorkers = (): Plugin => ({
 });
 
 // The module's own code compiles JSX to React.createElement: a source file that imports
-// react/jsx-runtime fails the build. Bundled libraries, such as Moonstone, are not checked.
+// react/jsx-runtime fails the build. Bundled libraries, such as Moonstone, are not checked: the
+// federation plugin shares react/jsx-runtime from the host react, and they import it from there.
 const sourceDir = fromRoot("./src/javascript/");
 const noJsxRuntime = (): Plugin => ({
   name: "osgi-config-manager-no-jsx-runtime",

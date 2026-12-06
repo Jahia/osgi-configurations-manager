@@ -4,9 +4,10 @@ import { join } from "node:path";
 import { resolveConfig, transformWithOxc, type OxcOptions } from "vite";
 import vitestConfig from "./vitest.config";
 
-// Jahia's app-shell shares React as a module-federation singleton and does not share the
-// react/jsx-runtime subpath, so a bundle that imports it dies in the browser on first render.
-// The build, tsc and the unit tests all passed while it happened: only the e2e run showed it.
+// The module's own code compiles JSX to React.createElement, so it needs only the shared react
+// entry. The webpack bundle imported react/jsx-runtime, which its federation did not share, and
+// died on first render while the build, tsc and the unit tests passed. The Vite federation
+// plugin shares react/jsx-runtime from the host react, and the bundled Moonstone imports it.
 
 const sourceDir = join(process.cwd(), "src/javascript");
 const sources = (readdirSync(sourceDir, { recursive: true }) as string[]).filter(
