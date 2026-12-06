@@ -14,7 +14,8 @@ import { osgiService } from '../api/osgiService';
 import { lookupKnownPlaintext, rememberPlaintext } from '../utils/cryptoTree';
 import { useToast } from '../hooks/useToast';
 import { buildPropertyDocumentation, findExactMetatypePropertyMatch, formatDefaultValue, getLocalizedTypeLabel, getPropertyLabel, matchesMetatypePropertyQuery } from '../utils/metatypeUtils';
-import { CHROME_TOKENS, PANEL_ACTIONS_STYLE, VISUALLY_HIDDEN_STYLE } from './AppChrome';
+import { chromeStyles } from './AppChrome';
+import styles from './MonacoEditor.module.css';
 import { findSecretValues, secretKeyTester } from '../utils/secretMask';
 import { createOwnMonacoWorker } from '../utils/monacoWorkers';
 import { setWorkerFactory } from '../../../vendor/monaco-worker-manager';
@@ -34,88 +35,12 @@ const isExpectedCancellation = (reason: unknown) => {
     return reason.name === 'Canceled' || reason.message === 'Canceled';
 };
 
-const TOOLBAR_BUTTON_ICON_STYLE: React.CSSProperties = { width: '16px', height: '16px' };
-
-const RAW_EDITOR_TOOLBAR_STYLE: React.CSSProperties = {
-    display: 'flex',
-    alignItems: 'center',
-    justifyContent: 'space-between',
-    gap: '12px',
-    padding: '10px 12px',
-    borderBottom: `1px solid ${CHROME_TOKENS.panelBorderColor}`,
-    backgroundColor: CHROME_TOKENS.subtleSurfaceColor,
-    flexWrap: 'wrap'
-};
-
-const RAW_EDITOR_TOOLBAR_GROUP_STYLE: React.CSSProperties = {
-    ...PANEL_ACTIONS_STYLE,
-    gap: '8px',
-    flexWrap: 'wrap'
-};
-
-const RAW_EDITOR_DIVIDER_STYLE: React.CSSProperties = {
-    width: '1px',
-    height: '20px',
-    background: CHROME_TOKENS.panelBorderColor
-};
-
-const RAW_EDITOR_SURFACE_STYLE: React.CSSProperties = {
-    flex: 1,
-    minHeight: 0,
-    display: 'flex',
-    gap: '16px',
-    marginTop: '12px'
-};
-
-const RAW_EDITOR_MAIN_PANEL_STYLE: React.CSSProperties = {
-    flex: '1 1 auto',
-    minWidth: 0,
-    border: `1px solid ${CHROME_TOKENS.panelBorderColor}`,
-    borderRadius: '6px',
-    overflow: 'hidden',
-    background: CHROME_TOKENS.panelBackgroundColor,
-    display: 'flex',
-    flexDirection: 'column'
-};
-
-const RAW_EDITOR_CANVAS_STYLE: React.CSSProperties = {
-    flex: 1,
-    minHeight: 0,
-    position: 'relative',
-    background: CHROME_TOKENS.panelBackgroundColor
-};
-
 // Below this width the property panel goes under the editor rather than beside it, where it left
 // the editor a sliver (WCAG 1.4.10). Not flex-wrap: in this fixed-height box a wrapped line takes its
 // content's height, and the editor, absolutely positioned in its canvas, collapsed to nothing.
 const RAW_EDITOR_STACK_BELOW_PX = 720;
 
-// Stacked, the editor and the panel share the height: with the editor's 300px kept whole, a short
-// window left the panel no room for a single property.
-const RAW_EDITOR_STACKED_MAIN_PANEL_STYLE: React.CSSProperties = { flex: '1 1 55%', minHeight: '180px' };
-const RAW_EDITOR_STACKED_PANEL_STYLE: React.CSSProperties = { flex: '1 1 45%', width: 'auto', minHeight: '140px' };
-
-const RAW_EDITOR_PANEL_STYLE: React.CSSProperties = {
-    flex: '0 0 340px',
-    width: '340px',
-    minHeight: 0,
-    display: 'flex',
-    flexDirection: 'column',
-    border: `1px solid ${CHROME_TOKENS.panelBorderColor}`,
-    borderRadius: '6px',
-    background: CHROME_TOKENS.panelBackgroundColor,
-    overflow: 'hidden'
-};
-
-const RAW_EDITOR_PANEL_SECTION_STYLE: React.CSSProperties = {
-    padding: '14px 16px'
-};
-
-const RAW_EDITOR_SEARCH_STYLE: React.CSSProperties = {
-    width: '100%'
-};
-
-const RawToolbarDivider = () => <div style={RAW_EDITOR_DIVIDER_STYLE} />;
+const RawToolbarDivider = () => <div className={styles.divider} />;
 
 // The inline decoration over a masked secret: the characters stay in the model (and in their
 // place, so the cursor and the selection keep their columns) but are drawn transparent, over one
@@ -1509,29 +1434,29 @@ export const MonacoEditor = ({ value, onChange, onValidate, language = 'yaml', m
     const showRawPropertyPanel = language === 'properties' || language === 'yaml';
 
     return (
-        <div style={{ flex: 1, minHeight: 0, minWidth: 0, width: '100%', display: 'flex', flexDirection: 'column' }}>
+        <div className={styles.root}>
             <style>{MASKED_SECRET_STYLE}</style>
-            <div role="status" data-cy="raw-editor-status" style={VISUALLY_HIDDEN_STYLE}>{editorStatus}</div>
+            <div role="status" data-cy="raw-editor-status" className={chromeStyles.visuallyHidden}>{editorStatus}</div>
             <div
                 ref={surfaceRef}
                 data-cy="raw-editor-surface"
                 data-stacked={stacked ? 'true' : 'false'}
-                style={stacked ? { ...RAW_EDITOR_SURFACE_STYLE, flexDirection: 'column' } : RAW_EDITOR_SURFACE_STYLE}
+                className={stacked ? `${styles.surface} ${styles.surfaceStacked}` : styles.surface}
             >
-                <div style={stacked ? { ...RAW_EDITOR_MAIN_PANEL_STYLE, ...RAW_EDITOR_STACKED_MAIN_PANEL_STYLE } : RAW_EDITOR_MAIN_PANEL_STYLE}>
-                    <div data-cy="raw-editor-toolbar" style={RAW_EDITOR_TOOLBAR_STYLE}>
-                        <div style={RAW_EDITOR_TOOLBAR_GROUP_STYLE}>
+                <div className={stacked ? `${styles.mainPanel} ${styles.mainPanelStacked}` : styles.mainPanel}>
+                    <div data-cy="raw-editor-toolbar" className={styles.toolbar}>
+                        <div className={styles.toolbarGroup}>
                             <RawToolbarButton
                                 dataCy="raw-editor-undo"
                                 label={t('editor.button.undo')}
-                                icon={<Undo style={TOOLBAR_BUTTON_ICON_STYLE} />}
+                                icon={<Undo className={styles.toolbarIcon} />}
                                 onClick={handleUndo}
                                 tooltip={t('tooltip.undo')}
                             />
                             <RawToolbarButton
                                 dataCy="raw-editor-redo"
                                 label={t('editor.button.redo')}
-                                icon={<RotateRight style={TOOLBAR_BUTTON_ICON_STYLE} />}
+                                icon={<RotateRight className={styles.toolbarIcon} />}
                                 onClick={handleRedo}
                                 tooltip={t('tooltip.redo')}
                             />
@@ -1539,7 +1464,7 @@ export const MonacoEditor = ({ value, onChange, onValidate, language = 'yaml', m
                             <RawToolbarButton
                                 dataCy="raw-editor-format"
                                 label={t('editor.button.format')}
-                                icon={<Code style={TOOLBAR_BUTTON_ICON_STYLE} />}
+                                icon={<Code className={styles.toolbarIcon} />}
                                 onClick={handleFormat}
                                 tooltip={t('tooltip.format')}
                             />
@@ -1547,7 +1472,7 @@ export const MonacoEditor = ({ value, onChange, onValidate, language = 'yaml', m
                             <RawToolbarButton
                                 dataCy="raw-editor-encrypt"
                                 label={t('editor.button.encrypt')}
-                                icon={<Lock style={TOOLBAR_BUTTON_ICON_STYLE} />}
+                                icon={<Lock className={styles.toolbarIcon} />}
                                 onClick={handleEncryptSelection}
                                 tooltip={t('tooltip.encryptSelection')}
                                 describeTooltip
@@ -1555,7 +1480,7 @@ export const MonacoEditor = ({ value, onChange, onValidate, language = 'yaml', m
                             <RawToolbarButton
                                 dataCy="raw-editor-decrypt"
                                 label={t('editor.button.decrypt')}
-                                icon={<Unlock style={TOOLBAR_BUTTON_ICON_STYLE} />}
+                                icon={<Unlock className={styles.toolbarIcon} />}
                                 onClick={handleDecryptSelection}
                                 tooltip={t('tooltip.decryptSelection')}
                                 describeTooltip
@@ -1565,7 +1490,7 @@ export const MonacoEditor = ({ value, onChange, onValidate, language = 'yaml', m
                                 dataCy="raw-editor-toggle-secrets"
                                 dataState={secretsVisible ? 'visible' : 'masked'}
                                 label={secretsVisible ? t('editor.button.hideSecrets') : t('editor.button.showSecrets', { count: secretCount })}
-                                icon={secretsVisible ? <Hidden style={TOOLBAR_BUTTON_ICON_STYLE} /> : <Visibility style={TOOLBAR_BUTTON_ICON_STYLE} />}
+                                icon={secretsVisible ? <Hidden className={styles.toolbarIcon} /> : <Visibility className={styles.toolbarIcon} />}
                                 onClick={() => setSecretsVisible(visible => !visible)}
                                 disabled={secretCount === 0 && !secretsVisible}
                                 tooltip={secretsVisible ? t('tooltip.hideSecrets') : t('tooltip.showSecrets')}
@@ -1580,7 +1505,7 @@ export const MonacoEditor = ({ value, onChange, onValidate, language = 'yaml', m
                                 // aria-pressed is not drawn: on, the button is outlined and ticked, like
                                 // the current editor mode, so the state shows without a screen reader.
                                 variant={tabMovesFocus ? 'default' : 'ghost'}
-                                icon={tabMovesFocus ? <Check style={TOOLBAR_BUTTON_ICON_STYLE} /> : undefined}
+                                icon={tabMovesFocus ? <Check className={styles.toolbarIcon} /> : undefined}
                                 onClick={() => TabFocus.setTabFocusMode(!TabFocus.getTabFocusMode())}
                                 tooltip={t('tooltip.tabMovesFocus')}
                                 describeTooltip
@@ -1594,7 +1519,7 @@ export const MonacoEditor = ({ value, onChange, onValidate, language = 'yaml', m
                                         // Named after the panel it opens: "Add Property" also named the
                                         // visual editor's button, which adds a row.
                                         label={t('editor.metatype.availableProperties')}
-                                        icon={<Add style={TOOLBAR_BUTTON_ICON_STYLE} />}
+                                        icon={<Add className={styles.toolbarIcon} />}
                                         onClick={() => {
                                             if (!supportsMetatypeAssistance) {
                                                 return;
@@ -1622,17 +1547,10 @@ export const MonacoEditor = ({ value, onChange, onValidate, language = 'yaml', m
 
                     {/* The editor sits 2px inside its canvas, whose focus ring (index.tsx) draws in that band:
                         on Monaco itself, its own layers painted over any outline. */}
-                    <div className="osgi-raw-editor-canvas" style={RAW_EDITOR_CANVAS_STYLE}>
+                    <div className={`osgi-raw-editor-canvas ${styles.canvas}`}>
                         <div
                             ref={containerRef}
-                            style={{
-                                position: 'absolute',
-                                top: '2px',
-                                left: '2px',
-                                right: '2px',
-                                bottom: '2px',
-                                overflow: 'hidden'
-                            }}
+                            className={styles.editorHost}
                         />
                     </div>
                 </div>
@@ -1642,7 +1560,7 @@ export const MonacoEditor = ({ value, onChange, onValidate, language = 'yaml', m
                         id={propertyPanelId}
                         data-cy="metatype-property-panel"
                         aria-labelledby={propertyPanelTitleId}
-                        style={stacked ? { ...RAW_EDITOR_PANEL_STYLE, ...RAW_EDITOR_STACKED_PANEL_STYLE } : RAW_EDITOR_PANEL_STYLE}
+                        className={stacked ? `${styles.panel} ${styles.panelStacked}` : styles.panel}
                         onFocus={() => {
                             focusInPanelRef.current = true;
                         }}
@@ -1652,17 +1570,8 @@ export const MonacoEditor = ({ value, onChange, onValidate, language = 'yaml', m
                             }
                         }}
                     >
-                        <div
-                            style={{
-                                ...RAW_EDITOR_PANEL_SECTION_STYLE,
-                                display: 'flex',
-                                justifyContent: 'space-between',
-                                alignItems: 'flex-start',
-                                gap: '8px',
-                                borderBottom: `1px solid ${CHROME_TOKENS.panelBorderColor}`
-                            }}
-                        >
-                            <div style={{ minWidth: 0, flex: 1 }}>
+                        <div className={styles.panelHeader}>
+                            <div className={styles.panelTitleBox}>
                                 <Typography component="h3" id={propertyPanelTitleId} variant="body" weight="bold" style={{ margin: 0 }}>{t('editor.metatype.availableProperties')}</Typography>
                                 {metatypeDefinition?.name && (
                                     <Typography variant="caption" color="textSecondary">{metatypeDefinition.name}</Typography>
@@ -1676,9 +1585,9 @@ export const MonacoEditor = ({ value, onChange, onValidate, language = 'yaml', m
                             />
                         </div>
 
-                        <div style={RAW_EDITOR_PANEL_SECTION_STYLE}>
+                        <div className={styles.panelSection}>
                             {metatypeDefinition?.description && (
-                                <Typography variant="caption" color="textSecondary" style={{ display: 'block', marginBottom: '12px' }}>
+                                <Typography variant="caption" color="textSecondary" className={styles.panelDescription}>
                                     {metatypeDefinition.description}
                                 </Typography>
                             )}
@@ -1705,17 +1614,17 @@ export const MonacoEditor = ({ value, onChange, onValidate, language = 'yaml', m
                                 }}
                                 placeholder={t('editor.metatype.searchPlaceholder')}
                                 aria-describedby={propertySearchHintId}
-                                style={RAW_EDITOR_SEARCH_STYLE}
+                                style={{ width: '100%' }}
                             />
                             <Typography id={propertySearchHintId} variant="caption" style={{ display: 'block', marginTop: '4px', color: 'var(--color-gray_dark)' }}>
                                 {t('editor.metatype.searchEnterHint')}
                             </Typography>
                             {/* Mounted with the panel, empty until a search: the count was never said, and
                                 "no results" mounted together with its text (WCAG 4.1.3). */}
-                            <div role="status" data-cy="raw-editor-property-search-status" style={VISUALLY_HIDDEN_STYLE}>{searchStatus}</div>
+                            <div role="status" data-cy="raw-editor-property-search-status" className={chromeStyles.visuallyHidden}>{searchStatus}</div>
                         </div>
 
-                        <div style={{ ...RAW_EDITOR_PANEL_SECTION_STYLE, overflow: 'auto', minHeight: 0, display: 'flex', flexDirection: 'column', gap: '10px', paddingTop: 0 }}>
+                        <div className={styles.panelList}>
                             {filteredProperties.length === 0 && (
                                 <Typography variant="caption" color="textSecondary">
                                     {t('editor.metatype.noResults')}
@@ -1723,21 +1632,16 @@ export const MonacoEditor = ({ value, onChange, onValidate, language = 'yaml', m
                             )}
 
                             {/* A list of cards, so its size and each card's position are said (WCAG 1.3.1). */}
-                            <ul role="list" style={{ listStyle: 'none', margin: 0, padding: 0, display: 'flex', flexDirection: 'column', gap: '10px' }}>
+                            <ul role="list" className={styles.propertyList}>
                             {filteredProperties.map(property => {
                                 const alreadyPresent = existingKeys.has(property.id);
                                 const defaultValue = formatDefaultValue(property);
 
                                 return (
-                                    <li data-cy={`metatype-property-card-${encodeURIComponent(property.id)}`} key={property.id} style={{
-                                        border: '1px solid var(--color-gray_light40)',
-                                        borderRadius: '6px',
-                                        padding: '10px',
-                                        background: alreadyPresent ? 'var(--color-gray_light20)' : '#fff'
-                                    }}>
-                                        <div style={{ display: 'flex', flexDirection: 'column', gap: '8px' }}>
+                                    <li data-cy={`metatype-property-card-${encodeURIComponent(property.id)}`} key={property.id} className={`${styles.propertyCard} ${alreadyPresent ? styles.propertyCardPresent : styles.propertyCardAvailable}`}>
+                                        <div className={styles.propertyCardBody}>
                                             <div
-                                                style={{ minWidth: 0, cursor: alreadyPresent ? 'default' : 'pointer' }}
+                                                className={alreadyPresent ? styles.propertyNamePresent : styles.propertyName}
                                                 onDoubleClick={() => {
                                                     if (!alreadyPresent) {
                                                         insertProperty(property);
@@ -1747,7 +1651,7 @@ export const MonacoEditor = ({ value, onChange, onValidate, language = 'yaml', m
                                                 <Typography
                                                     variant="body"
                                                     weight="bold"
-                                                    style={{ display: 'block', overflowWrap: 'anywhere', wordBreak: 'break-word' }}
+                                                    className={styles.wrapText}
                                                 >
                                                     {property.id}
                                                 </Typography>
@@ -1755,13 +1659,13 @@ export const MonacoEditor = ({ value, onChange, onValidate, language = 'yaml', m
                                                     <Typography
                                                         variant="caption"
                                                         color="textSecondary"
-                                                        style={{ display: 'block', overflowWrap: 'anywhere', wordBreak: 'break-word' }}
+                                                        className={styles.wrapText}
                                                     >
                                                         {property.name}
                                                     </Typography>
                                                 )}
                                             </div>
-                                            <div style={{ display: 'flex', justifyContent: 'flex-end' }}>
+                                            <div className={styles.insertRow}>
                                                 {/* Named after its property: every card's button was "Insert" (WCAG 2.4.6). */}
                                                 <Button
                                                     data-cy={`metatype-property-insert-${encodeURIComponent(property.id)}`}
@@ -1782,7 +1686,7 @@ export const MonacoEditor = ({ value, onChange, onValidate, language = 'yaml', m
                                             </Typography>
                                         )}
 
-                                        <div style={{ display: 'flex', flexDirection: 'column', gap: '4px', marginTop: '8px' }}>
+                                        <div className={styles.propertyMeta}>
                                             {property.type && (
                                                 <Typography variant="caption" color="textSecondary">
                                                     {t('editor.metatype.type')}: {property.type}

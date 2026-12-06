@@ -30,9 +30,7 @@ vi.mock('@jahia/moonstone', () => {
     return {...Object.fromEntries(names.map(name => [name, Stub])), Tooltip: ({children}) => children};
 });
 vi.mock('./AppChrome', () => ({
-    CHROME_TOKENS: {},
-    PANEL_ACTIONS_STYLE: {},
-    VISUALLY_HIDDEN_STYLE: {}
+    chromeStyles: {}
 }));
 
 /** Mounts the editor on one line of raw content and returns the toolbar buttons plus edit spy. */

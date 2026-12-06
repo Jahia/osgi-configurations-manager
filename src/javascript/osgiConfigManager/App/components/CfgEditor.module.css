@@ -1,0 +1,247 @@
+/* minHeight 0, not overflow hidden: the table scrolls in its own box, and a hidden overflow
+   here cut the focus rings of the filter and of the footer buttons at the edges. */
+.editor {
+    display: flex;
+    flex-direction: column;
+    gap: 10px;
+    height: 100%;
+    min-height: 0;
+}
+
+/* The floating tooltip of AppChrome, with a wider box for a revealed secret. */
+.secretOverlay {
+    position: fixed;
+    background-color: var(--color-dark);
+    color: var(--color-light);
+    border-radius: 4px;
+    z-index: 1000000;
+    overflow-wrap: anywhere;
+    font-size: 0.875rem;
+    box-shadow: 0 2px 5px var(--color-dark20);
+    pointer-events: none;
+    max-width: 600px;
+    white-space: pre-wrap;
+    word-break: break-word;
+    padding: 8px 12px;
+    line-height: 1.4;
+    font-family: monospace;
+}
+
+.filterBar {
+    display: flex;
+    align-items: center;
+    gap: 12px;
+}
+
+.filterField {
+    flex: 1 1 auto;
+    max-width: 480px;
+}
+
+.mutedText {
+    color: var(--color-gray_dark);
+}
+
+/* An error is said in words under the field, and drawn in a colour of at least 3:1 (WCAG 1.4.11). */
+.errorText {
+    color: var(--color-danger_dark);
+}
+
+.tableScroll {
+    flex: 1;
+    overflow: auto;
+}
+
+.table {
+    width: 100%;
+}
+
+.headerLabel {
+    color: var(--color-dark);
+}
+
+.centered {
+    justify-content: center;
+}
+
+.row {
+    cursor: default;
+}
+
+.rowCell {
+    height: auto;
+    align-items: flex-start;
+}
+
+.iconCell {
+    height: auto;
+    align-items: flex-start;
+    justify-content: center;
+}
+
+.commentCell {
+    width: auto;
+}
+
+.actionsCell {
+    gap: 2px;
+}
+
+.reorderButton {
+    background: none;
+    border: none;
+    padding: 0;
+    margin: 0;
+    cursor: grab;
+    display: flex;
+    align-items: center;
+    color: var(--color-gray_dark);
+}
+
+/* success (#6abb6d) was 2.35:1 on white; success_dark is 5.6:1 (WCAG 1.4.3). */
+.commentIcon {
+    color: var(--color-success_dark);
+}
+
+.commentMarker {
+    color: var(--color-success_dark);
+    flex-shrink: 0;
+}
+
+.emptyLineLabel {
+    color: var(--color-gray_dark);
+    font-style: italic;
+}
+
+.fieldStack {
+    display: flex;
+    flex-direction: column;
+    gap: 4px;
+    width: 100%;
+    min-width: 0;
+}
+
+.fieldRow {
+    display: flex;
+    align-items: flex-start;
+    gap: 6px;
+    width: 100%;
+}
+
+.valueRow {
+    display: flex;
+    align-items: flex-start;
+    gap: 4px;
+    width: 100%;
+    position: relative;
+}
+
+.metatypeInfoButton {
+    padding: 0;
+    font-family: inherit;
+    width: 20px;
+    height: 20px;
+    border: 1px solid var(--color-accent_light_plain60);
+    background: var(--color-accent_light_plain20);
+    color: var(--color-accent_dark);
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    font-size: 12px;
+    font-weight: 700;
+    cursor: help;
+    margin-top: 6px;
+    flex-shrink: 0;
+}
+
+.requiredMark {
+    color: var(--color-danger_dark);
+    font-weight: 700;
+    line-height: 32px;
+    flex-shrink: 0;
+}
+
+.maskedField {
+    flex: 1;
+    min-width: 0;
+    display: flex;
+    align-items: center;
+    gap: 4px;
+}
+
+.rowActions {
+    display: flex;
+    align-items: center;
+    gap: 2px;
+}
+
+.emptyMessage {
+    color: var(--color-gray_dark);
+    white-space: normal;
+}
+
+.footer {
+    border-top: 1px solid var(--color-gray_light40);
+    margin-top: 12px;
+    padding-top: 12px;
+    display: flex;
+    justify-content: space-between;
+    gap: 12px;
+    flex-wrap: wrap;
+    background: var(--color-white);
+}
+
+.footerActions {
+    display: flex;
+    gap: 8px;
+    align-items: center;
+    flex-wrap: wrap;
+}
+
+/* The field rules below come in this order: each one overrides the one before it. */
+.autoResizeTextArea {
+    width: 100%;
+    resize: none;
+    overflow-y: auto;
+    min-height: 32px; /* Standard input height */
+    border: none;
+    background: transparent;
+    font-family: inherit;
+    font-size: inherit;
+    padding: 6px 0; /* Alignment with other inputs */
+    line-height: 1.5;
+    box-sizing: border-box;
+    display: block;
+}
+
+/* The field border is the only cue that a cell is editable: gray (#7a7f88) is 4:1 on white, where
+   gray_light40 was 1.14:1 (WCAG 1.4.11). */
+.textInput {
+    color: var(--color-dark);
+    border: 1px solid var(--color-gray);
+    border-radius: 4px;
+    padding: 6px 8px;
+    transition: border-color 0.2s;
+    width: 100%;
+    background: var(--color-white);
+}
+
+.commentInput {
+    color: var(--color-success_dark);
+    font-style: italic;
+    border: none;
+    padding-left: 0;
+}
+
+.textInputError {
+    border: 2px solid var(--color-danger_dark);
+}
+
+.maskedInput {
+    font: inherit;
+    line-height: 1.5;
+    box-sizing: border-box;
+    flex: 1 1 auto;
+    min-width: 0;
+    width: auto;
+}

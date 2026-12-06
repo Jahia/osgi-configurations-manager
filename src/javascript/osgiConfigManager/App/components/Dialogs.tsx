@@ -12,107 +12,11 @@ import {
     TabItem
 } from '@jahia/moonstone';
 import {useTranslation} from 'react-i18next';
-import {VISUALLY_HIDDEN_STYLE} from './AppChrome';
+import {chromeStyles} from './AppChrome';
+import styles from './Dialogs.module.css';
 import type {ModalConfig} from '../hooks/osgiTypes';
 
-const BODY_STACK_STYLE: React.CSSProperties = {
-    display: 'flex',
-    flexDirection: 'column',
-    gap: 'var(--spacing-large)'
-};
-
-const SECTION_STYLE: React.CSSProperties = {
-    display: 'flex',
-    flexDirection: 'column',
-    gap: 'var(--spacing-small)'
-};
-
-const LIST_STYLE: React.CSSProperties = {
-    maxHeight: '320px',
-    overflow: 'auto',
-    border: '1px solid var(--color-gray_light40)',
-    borderRadius: 'var(--border-radius-default)',
-    background: 'var(--color-gray_light_plain20)',
-    display: 'flex',
-    flexDirection: 'column'
-};
-
-const FACTORY_LIST_STYLE: React.CSSProperties = {
-    ...LIST_STYLE,
-    maxHeight: '220px'
-};
-
-const INSTANCES_LIST_STYLE: React.CSSProperties = {
-    maxHeight: '140px',
-    overflow: 'auto',
-    border: '1px solid var(--color-gray_light40)',
-    borderRadius: 'var(--border-radius-default)',
-    background: 'var(--color-gray_light_plain20)'
-};
-
-const PLAIN_LIST_STYLE: React.CSSProperties = {
-    listStyle: 'none',
-    margin: 0,
-    padding: 0
-};
-
 const FILTER_COUNT_DELAY_MS = 400;
-
-const FACTORY_DETAILS_STYLE: React.CSSProperties = {
-    border: '1px solid var(--color-gray_light40)',
-    borderRadius: 'var(--border-radius-default)',
-    padding: 'var(--spacing-medium)',
-    background: 'var(--color-white)',
-    display: 'flex',
-    flexDirection: 'column',
-    gap: 'var(--spacing-medium)'
-};
-
-// Rendered after the footer (see the Modal below), so absolutely placed over the header.
-const CLOSE_BUTTON_STYLE: React.CSSProperties = {
-    position: 'absolute',
-    top: 'var(--spacing-medium)',
-    right: 'var(--spacing-medium)',
-    zIndex: 1
-};
-
-// danger_dark, as danger was 3.68:1 (WCAG 1.4.3).
-const FIELD_ERROR_STYLE: React.CSSProperties = {
-    color: 'var(--color-danger_dark)'
-};
-
-const EMPTY_LIST_ITEM_STYLE: React.CSSProperties = {
-    padding: 'var(--spacing-medium)'
-};
-
-// The selected card has a bar on its left edge, not only a tint (WCAG 1.4.11: 8.3:1); a border,
-// not a box-shadow, so that it survives forced colours.
-const getSelectableCardStyle = (isSelected: boolean): React.CSSProperties => ({
-    padding: 'var(--spacing-medium)',
-    paddingLeft: 'calc(var(--spacing-medium) - 4px)',
-    borderBottom: '1px solid var(--color-gray_light40)',
-    borderLeft: `4px solid ${isSelected ? 'var(--color-accent_dark_contrast)' : 'transparent'}`,
-    background: isSelected ? 'var(--color-accent_light_plain20)' : 'transparent',
-    cursor: 'pointer',
-    display: 'flex',
-    alignItems: 'flex-start',
-    gap: 'var(--spacing-small)'
-});
-
-const OPTION_TEXT_STYLE: React.CSSProperties = {
-    display: 'flex',
-    flexDirection: 'column',
-    gap: '4px',
-    minWidth: 0
-};
-
-const EXISTING_INSTANCE_STYLE: React.CSSProperties = {
-    padding: '10px 12px',
-    borderBottom: '1px solid var(--color-gray_light40)',
-    display: 'flex',
-    flexDirection: 'column',
-    gap: '2px'
-};
 
 // A native radio, not a clickable div: the options were unreachable by keyboard and their
 // selection was conveyed by a background colour only (WCAG 2.1.1, 4.1.2). The label keeps
@@ -130,21 +34,21 @@ interface CreateOptionCardProps {
 }
 
 const CreateOptionCard = ({dataCy, name, value, isSelected, onSelect, title, subtitle, meta, description}: CreateOptionCardProps) => (
-    <label data-cy={dataCy} className="osgi-create-option" style={getSelectableCardStyle(isSelected)}>
+    <label data-cy={dataCy} className={`osgi-create-option ${styles.option}${isSelected ? ` ${styles.optionSelected}` : ''}`}>
         <input
             type="radio"
             name={name}
             value={value}
             checked={isSelected}
             onChange={onSelect}
-            style={{accentColor: 'var(--color-accent_dark)'}}
+            className={styles.radio}
         />
-        <span style={OPTION_TEXT_STYLE}>
-            <Typography component="span" variant="body" weight="bold" style={{wordBreak: 'break-word'}}>
+        <span className={styles.optionText}>
+            <Typography component="span" variant="body" weight="bold" className={styles.breakWord}>
                 {title}
             </Typography>
             {subtitle && (
-                <Typography component="span" variant="caption" color="textSecondary" style={{wordBreak: 'break-word'}}>
+                <Typography component="span" variant="caption" color="textSecondary" className={styles.breakWord}>
                     {subtitle}
                 </Typography>
             )}
@@ -155,7 +59,7 @@ const CreateOptionCard = ({dataCy, name, value, isSelected, onSelect, title, sub
             )}
             {description && (
                 // gray_dark is opaque (12.9:1); the 20/40/60 variants are alpha and fail 4.5:1.
-                <Typography component="span" variant="caption" style={{color: 'var(--color-gray_dark)'}}>
+                <Typography component="span" variant="caption" className={styles.description}>
                     {description}
                 </Typography>
             )}
@@ -469,16 +373,16 @@ export const ModalDialog = ({config, onClose}: {config: ModalConfig | null; onCl
             }}
         >
             <>
-                <div style={{position: 'relative'}}>
+                <div className={styles.headerWrapper}>
                     <ModalHeader title={<span id={titleId}>{config.title}</span>}>
                         {showModalMessage ? <span id={messageId}>{config.message}</span> : null}
                     </ModalHeader>
                 </div>
 
                 <ModalBody>
-                    <div style={BODY_STACK_STYLE}>
+                    <div className={styles.bodyStack}>
                         {hasPromptInput && (
-                            <div style={SECTION_STYLE}>
+                            <div className={styles.section}>
                                 <Input
                                     data-cy="modal-prompt-input"
                                     id={promptInputId}
@@ -502,7 +406,7 @@ export const ModalDialog = ({config, onClose}: {config: ModalConfig | null; onCl
                                     }}
                                 />
                                 {hasFieldError('filename') && (
-                                    <Typography id={promptErrorId} data-cy="modal-prompt-error" variant="caption" style={FIELD_ERROR_STYLE}>
+                                    <Typography id={promptErrorId} data-cy="modal-prompt-error" variant="caption" className={styles.fieldError}>
                                         {submitError.message}
                                     </Typography>
                                 )}
@@ -511,7 +415,7 @@ export const ModalDialog = ({config, onClose}: {config: ModalConfig | null; onCl
 
                         {isCreateConfig && (
                             <>
-                                <div style={SECTION_STYLE}>
+                                <div className={styles.section}>
                                     {/* Named, and each tab tied to the panel it shows; only the active panel is
                                         rendered, so only its tab points to it (WCAG 4.1.2). */}
                                     <Tab aria-label={t('modal.create.tabsLabel')}>
@@ -532,14 +436,14 @@ export const ModalDialog = ({config, onClose}: {config: ModalConfig | null; onCl
                                     </Tab>
                                 </div>
 
-                                <div role="tabpanel" id={tabPanelId} aria-labelledby={`${tabIdPrefix}-${activeCreateTab}`} style={BODY_STACK_STYLE}>
+                                <div role="tabpanel" id={tabPanelId} aria-labelledby={`${tabIdPrefix}-${activeCreateTab}`} className={styles.bodyStack}>
                                 {activeCreateTab === 'manual' && (
-                                    <div style={SECTION_STYLE}>
+                                    <div className={styles.section}>
                                         <Typography component="label" htmlFor={manualInputId} variant="subheading" weight="bold">
                                             {t('modal.create.manualLabel')} {t('modal.create.required')}
                                         </Typography>
                                         {/* The allowed extensions were stated only in the error after Create. */}
-                                        <Typography id={manualHintId} variant="caption" style={{color: 'var(--color-gray_dark)'}}>
+                                        <Typography id={manualHintId} variant="caption" className={styles.description}>
                                             {t('modal.create.manualHint')}
                                         </Typography>
                                         <Input
@@ -564,7 +468,7 @@ export const ModalDialog = ({config, onClose}: {config: ModalConfig | null; onCl
                                             placeholder={t('modal.create.manualPlaceholder')}
                                         />
                                         {hasFieldError('filename') && (
-                                            <Typography id={manualErrorId} data-cy="modal-create-manual-error" variant="caption" style={FIELD_ERROR_STYLE}>
+                                            <Typography id={manualErrorId} data-cy="modal-create-manual-error" variant="caption" className={styles.fieldError}>
                                                 {submitError.message}
                                             </Typography>
                                         )}
@@ -572,7 +476,7 @@ export const ModalDialog = ({config, onClose}: {config: ModalConfig | null; onCl
                                 )}
 
                                 {(activeCreateTab === 'configuration' || activeCreateTab === 'factory') && (
-                                    <div style={SECTION_STYLE}>
+                                    <div className={styles.section}>
                                         <Typography component="label" htmlFor={filterInputId} variant="subheading" weight="bold">
                                             {t('modal.create.filterLabel')}
                                         </Typography>
@@ -586,21 +490,21 @@ export const ModalDialog = ({config, onClose}: {config: ModalConfig | null; onCl
                                         />
                                         {/* Mounted empty: "no results" mounted together with its text, and the
                                             count was never said. */}
-                                        <div role="status" data-cy="modal-create-filter-count" style={VISUALLY_HIDDEN_STYLE}>{filterCountText}</div>
+                                        <div role="status" data-cy="modal-create-filter-count" className={chromeStyles.visuallyHidden}>{filterCountText}</div>
                                     </div>
                                 )}
 
                                 {/* role="radiogroup", not <fieldset>: Jahia's administration stylesheet gives every
                                     fieldset an !important padding and border that inline styles cannot undo. */}
                                 {activeCreateTab === 'configuration' && (
-                                    <div role="radiogroup" aria-labelledby={metatypeGroupLabelId} aria-required="true" style={SECTION_STYLE}>
+                                    <div role="radiogroup" aria-labelledby={metatypeGroupLabelId} aria-required="true" className={styles.section}>
                                         <Typography id={metatypeGroupLabelId} variant="subheading" weight="bold">
                                             {t('modal.create.templateLabel')} {t('modal.create.required')}
                                         </Typography>
 
-                                        <div style={LIST_STYLE}>
+                                        <div className={styles.list}>
                                             {availableMetatypes.length === 0 && (
-                                                <div style={EMPTY_LIST_ITEM_STYLE}>
+                                                <div className={styles.emptyListItem}>
                                                     <Typography variant="caption" color="textSecondary">
                                                         {t('modal.create.emptyMetatypes')}
                                                     </Typography>
@@ -633,14 +537,14 @@ export const ModalDialog = ({config, onClose}: {config: ModalConfig | null; onCl
                                 )}
 
                                 {activeCreateTab === 'factory' && (
-                                    <div role="radiogroup" aria-labelledby={factoryGroupLabelId} aria-required="true" style={SECTION_STYLE}>
+                                    <div role="radiogroup" aria-labelledby={factoryGroupLabelId} aria-required="true" className={styles.section}>
                                         <Typography id={factoryGroupLabelId} variant="subheading" weight="bold">
                                             {t('modal.create.factoryLabel')} {t('modal.create.required')}
                                         </Typography>
 
-                                        <div style={FACTORY_LIST_STYLE}>
+                                        <div className={styles.factoryList}>
                                             {availableFactoryMetatypes.length === 0 && (
-                                                <div style={EMPTY_LIST_ITEM_STYLE}>
+                                                <div className={styles.emptyListItem}>
                                                     <Typography variant="caption" color="textSecondary">
                                                         {t('modal.create.emptyFactories')}
                                                     </Typography>
@@ -664,12 +568,12 @@ export const ModalDialog = ({config, onClose}: {config: ModalConfig | null; onCl
                                         </div>
 
                                         {selectedFactoryMetatype && (
-                                            <div style={FACTORY_DETAILS_STYLE}>
+                                            <div className={styles.factoryDetails}>
                                                 <Typography variant="caption" color="textSecondary">
                                                     {t('modal.create.factoryPattern')}: {selectedFactoryMetatype.filename}
                                                 </Typography>
 
-                                                <div style={SECTION_STYLE}>
+                                                <div className={styles.section}>
                                                     <Typography component="label" htmlFor={factoryIdentifierId} variant="body" weight="bold">
                                                         {t('modal.create.factoryIdentifierLabel')} {t('modal.create.required')}
                                                     </Typography>
@@ -698,14 +602,14 @@ export const ModalDialog = ({config, onClose}: {config: ModalConfig | null; onCl
                                                         3.68:1 (WCAG 1.4.3, 3.3.1, 4.1.3). */}
                                                     <div role="alert">
                                                         {(isFactoryIdentifierTaken || hasFieldError('identifier')) && (
-                                                            <Typography id={factoryIdentifierErrorId} variant="caption" style={FIELD_ERROR_STYLE}>
+                                                            <Typography id={factoryIdentifierErrorId} variant="caption" className={styles.fieldError}>
                                                                 {isFactoryIdentifierTaken ? t('modal.create.factoryIdentifierExists') : submitError.message}
                                                             </Typography>
                                                         )}
                                                     </div>
                                                 </div>
 
-                                                <div style={SECTION_STYLE}>
+                                                <div className={styles.section}>
                                                     <Typography id={existingInstancesLabelId} variant="body" weight="bold">
                                                         {t('modal.create.existingInstances')}
                                                     </Typography>
@@ -718,23 +622,22 @@ export const ModalDialog = ({config, onClose}: {config: ModalConfig | null; onCl
                                                         // Focusable and named, so the keyboard can scroll it (WCAG 2.1.1);
                                                         // a list, role="list" as list-style none drops it in Safari.
                                                         <div
-                                                            className="osgi-scroll-region"
+                                                            className={`osgi-scroll-region ${styles.instancesList}`}
                                                             role="region"
                                                             aria-labelledby={existingInstancesLabelId}
                                                             tabIndex={0}
-                                                            style={INSTANCES_LIST_STYLE}
                                                         >
-                                                            <ul role="list" style={PLAIN_LIST_STYLE}>
+                                                            <ul role="list" className={styles.plainList}>
                                                             {(selectedFactoryMetatype.instances || []).map(instance => (
                                                                 <li
                                                                     key={instance.filename}
                                                                     data-cy={`modal-create-existing-instance-${encodeURIComponent(instance.filename)}`}
-                                                                    style={EXISTING_INSTANCE_STYLE}
+                                                                    className={styles.existingInstance}
                                                                 >
-                                                                    <Typography variant="body" weight="bold" style={{wordBreak: 'break-word'}}>
+                                                                    <Typography variant="body" weight="bold" className={styles.breakWord}>
                                                                         {instance.identifier}
                                                                     </Typography>
-                                                                    <Typography variant="caption" color="textSecondary" style={{wordBreak: 'break-word'}}>
+                                                                    <Typography variant="caption" color="textSecondary" className={styles.breakWord}>
                                                                         {instance.filename}
                                                                     </Typography>
                                                                 </li>
@@ -757,7 +660,7 @@ export const ModalDialog = ({config, onClose}: {config: ModalConfig | null; onCl
                         gap would otherwise leave room for it in every dialog. */}
                     <div role="alert" data-cy="modal-submit-error">
                         {submitError && !isFieldErrorShown && (
-                            <Typography variant="caption" style={{...FIELD_ERROR_STYLE, marginTop: 'var(--spacing-medium)'}}>
+                            <Typography variant="caption" className={styles.submitError}>
                                 {submitError.message}
                             </Typography>
                         )}
@@ -809,7 +712,7 @@ export const ModalDialog = ({config, onClose}: {config: ModalConfig | null; onCl
                 {/* Last in the DOM, still drawn top right: the dialog gives the focus to its first
                     control, which was this X, so a confirmation opened on Close rather than on Cancel
                     (WCAG 2.4.3). Named Close, as Cancel is the footer's (WCAG 2.4.6, 3.2.4). */}
-                <div style={CLOSE_BUTTON_STYLE} data-cy="modal-close-button">
+                <div className={styles.closeButton} data-cy="modal-close-button">
                     <Button
                         aria-label={t('modal.close')}
                         icon={<Close/>}

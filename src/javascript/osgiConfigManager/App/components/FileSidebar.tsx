@@ -15,15 +15,13 @@ import { configFileKind } from '../utils/configIdentity';
 import { ConfigStateBadge } from './ConfigStateBadge';
 import {
     CHROME_TOKENS,
+    chromeStyles,
     getFileStatusIndicatorStyle,
     InlineLoader,
     OverflowPreviewText,
-    PANEL_STYLE,
-    scrollBehavior,
-    SEARCH_SECTION_STYLE,
-    SIDEBAR_PANE_FLEX,
-    VISUALLY_HIDDEN_STYLE
+    scrollBehavior
 } from './AppChrome';
+import styles from './FileSidebar.module.css';
 import type { OsgiFile } from '../hooks/osgiTypes';
 
 // The count is announced once the filter has settled; a deep search waits for its results, which
@@ -215,10 +213,10 @@ export const FileSidebar = ({
     return (
         // A region named by its heading, so that the list can be reached by landmark and by heading
         // (WCAG 1.3.1). role is explicit as the Paper of older Moonstone renders a div.
-        <Paper role="region" aria-labelledby={headingId} style={{ ...PANEL_STYLE, ...SIDEBAR_PANE_FLEX, height: '100%' }}>
-            <h2 id={headingId} style={VISUALLY_HIDDEN_STYLE}>{t('app.fileList')}</h2>
+        <Paper role="region" aria-labelledby={headingId} className={`${chromeStyles.sidebarPane} ${styles.panel}`} style={{ padding: '16px', background: 'var(--color-white)' }}>
+            <h2 id={headingId} className={chromeStyles.visuallyHidden}>{t('app.fileList')}</h2>
             {/* Search & Filter Section */}
-            <div style={SEARCH_SECTION_STYLE}>
+            <div className={chromeStyles.searchSection}>
                 <div data-cy="file-search-input">
                     <SearchInput
                         value={searchTerm}
@@ -229,15 +227,10 @@ export const FileSidebar = ({
                     />
                 </div>
 
-                <div style={{
-                    display: 'flex',
-                    alignItems: 'center',
-                    gap: '8px',
-                    marginLeft: '2px'
-                }}>
+                <div className={styles.deepSearchRow}>
                     {/* Visual only: the switch's description stays its own, its name the label below. */}
                     <WithTooltip label={t('app.searchDeepTooltip')}>
-                        <div data-cy="deep-search-toggle" style={{ display: 'flex', alignItems: 'center' }}>
+                        <div data-cy="deep-search-toggle" className={styles.deepSearchToggle}>
                             <Switch
                                 data-cy="deep-search-toggle-control"
                                 id="osgi-deep-search"
@@ -251,19 +244,19 @@ export const FileSidebar = ({
             </div>
 
             {/* Always mounted, empty until the user filters: see countMessage. */}
-            <div data-cy="file-list-count" role="status" style={VISUALLY_HIDDEN_STYLE}>{countMessage}</div>
+            <div data-cy="file-list-count" role="status" className={chromeStyles.visuallyHidden}>{countMessage}</div>
 
             {/* Refresh and deep search reload the list while a file is open, and showed nothing. Visual
                 only: the editor pane's status region announces a load that lasts. */}
             {loadingFiles && files.length > 0 && (
-                <div style={{display: 'flex', justifyContent: 'flex-start', marginBottom: '8px'}}>
+                <div className={styles.loadingRow}>
                     <InlineLoader dataCy="file-list-loading" label={t('app.loadingFiles')}/>
                 </div>
             )}
 
             {/* Outside the listbox, whose children may only be options. */}
             {showNoMatch && (
-                <Typography data-cy="file-list-no-match" variant="body" style={{color: CHROME_TOKENS.subtleTextColor, padding: '8px 4px'}}>
+                <Typography data-cy="file-list-no-match" variant="body" className={styles.noMatch}>
                     {t('app.noFileMatches')}
                 </Typography>
             )}
@@ -273,21 +266,20 @@ export const FileSidebar = ({
             {/* File List: one Tab stop (the listbox), see activeName for the keys. Moonstone gives
                 every row tabIndex 0, which made each file a Tab stop that Enter did not open. */}
             <div
-                className="osgi-file-list"
+                className={`osgi-file-list ${styles.fileList}`}
                 data-cy="file-list"
                 data-keyboard={keyboardMode ? 'true' : undefined}
                 role="listbox"
                 aria-labelledby={headingId}
                 aria-describedby={hintId}
                 aria-activedescendant={activeFile ? optionId(activeFile.name) : undefined}
-                style={{ flex: 1, overflowY: 'auto' }}
                 tabIndex={0}
                 onKeyDown={handleKeyDown}
                 onFocus={handleListFocus}
                 onBlur={() => setKeyboardMode(false)}
                 onPointerDown={() => setKeyboardMode(false)}
             >
-                <Table role="presentation" style={{ width: '100%', tableLayout: 'fixed', overflow: 'hidden' }}>
+                <Table role="presentation" className={styles.table}>
                     <TableBody role="presentation">
                         {processedFiles.map(f => {
                             const isSelected = selectedFile?.name === f.name;
@@ -309,30 +301,18 @@ export const FileSidebar = ({
                                         setActiveName(f.name);
                                         handleFileClick(f);
                                     }}
-                                    style={{ cursor: 'pointer' }}
+                                    className={styles.row}
                                 >
-                                    {/* The dot starts 10px in: at the edge, the list's focus ring (6px
-                                        with its white inner edge) and the active option's ring covered it. */}
                                     <TableBodyCell
                                         className="osgi-sidebar-status-cell"
                                         width="22px"
                                     >
-                                        <div
-                                            style={{
-                                                display: 'flex',
-                                                alignItems: 'center',
-                                                justifyContent: 'flex-start',
-                                                boxSizing: 'border-box',
-                                                width: '100%',
-                                                paddingLeft: '10px',
-                                                minHeight: '48px'
-                                            }}
-                                        >
+                                        <div className={styles.statusCell}>
                                             <div data-cy={`sidebar-file-status-${encodeURIComponent(f.name)}`} aria-hidden="true" style={getFileStatusIndicatorStyle(f.enabled, isSelected)} />
                                         </div>
                                     </TableBodyCell>
                                     <TableBodyCell>
-                                        <div style={{ display: 'flex', alignItems: 'center', gap: '10px', width: '100%', minWidth: 0, minHeight: '48px', paddingRight: '4px' }}>
+                                        <div className={styles.nameCell}>
                                             {/* The row the keyboard is on shows its whole name, which a hover
                                                 preview cannot do for it (WCAG 1.4.13). */}
                                             <OverflowPreviewText
@@ -343,7 +323,7 @@ export const FileSidebar = ({
                                                     variant: 'body',
                                                     weight: isSelected ? 'bold' : 'default'
                                                 }}
-                                                wrapperStyle={{flex: 1, display: 'flex', alignItems: 'center'}}
+                                                wrapperClassName={styles.nameWrapper}
                                                 textStyle={{
                                                     color: getFilenameColor(f.name, isSelected),
                                                     textDecoration: f.enabled ? 'none' : 'line-through'
@@ -352,10 +332,10 @@ export const FileSidebar = ({
                                             {/* An asterisk, as editors mark a modified file: the dot already
                                                 means enabled, the pencil the User state. */}
                                             {isUnsaved && (
-                                                <span data-cy="sidebar-file-unsaved" aria-hidden="true" style={{fontWeight: 'bold', flexShrink: 0}}>*</span>
+                                                <span data-cy="sidebar-file-unsaved" aria-hidden="true" className={styles.unsavedMark}>*</span>
                                             )}
-                                            {!f.enabled && <span style={VISUALLY_HIDDEN_STYLE}>, {t('app.fileDisabled')}</span>}
-                                            {isUnsaved && <span style={VISUALLY_HIDDEN_STYLE}>, {t('app.fileUnsaved')}</span>}
+                                            {!f.enabled && <span className={chromeStyles.visuallyHidden}>, {t('app.fileDisabled')}</span>}
+                                            {isUnsaved && <span className={chromeStyles.visuallyHidden}>, {t('app.fileUnsaved')}</span>}
                                             <ConfigStateBadge state={f.configState} compact />
                                         </div>
                                     </TableBodyCell>

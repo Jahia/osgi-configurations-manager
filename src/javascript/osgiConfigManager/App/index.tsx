@@ -6,14 +6,11 @@ import {
 } from '@jahia/moonstone';
 import { useOsgiConfigs } from './hooks/useOsgiConfigs';
 import {
-    APP_LAYOUT_STYLE,
-    EDITOR_PANE_FLEX,
-    EMPTY_STATE_STYLE,
+    chromeStyles,
     InlineLoader,
-    PANEL_STYLE,
-    StatusBanner,
-    VISUALLY_HIDDEN_STYLE
+    StatusBanner
 } from './components/AppChrome';
+import styles from './index.module.css';
 import { FileSidebar } from './components/FileSidebar';
 import { CfgEditor } from './components/CfgEditor';
 import { MonacoEditor } from './components/MonacoEditor';
@@ -269,7 +266,7 @@ const AppContent = () => {
                     />
                 }
                 content={
-                    <div data-cy="osgi-config-manager" style={APP_LAYOUT_STYLE}>
+                    <div data-cy="osgi-config-manager" className={chromeStyles.layout}>
                         {/* LEFT PANE: File List */}
                         <FileSidebar
                             files={files}
@@ -286,14 +283,14 @@ const AppContent = () => {
                         {/* RIGHT PANE: Editor */}
                         {/* A region named by its heading (WCAG 1.3.1); role is explicit as the Paper of
                             older Moonstone renders a div. */}
-                        <Paper role="region" aria-labelledby={editorTitleId} style={{ ...PANEL_STYLE, ...EDITOR_PANE_FLEX, height: '100%', overflow: 'hidden', marginTop: 0 }}>
+                        <Paper role="region" aria-labelledby={editorTitleId} className={`${chromeStyles.editorPane} ${styles.editorPanel}`} style={{ padding: '16px', background: 'var(--color-white)', marginTop: 0 }}>
                             {/* Outside both branches below, so that it exists before its first text: a
                                 region mounted together with its text is not announced (WCAG 4.1.3). No
                                 aria-busy around it, which makes screen readers hold back live updates. */}
-                            <div data-cy="editor-pane-status" role="status" style={VISUALLY_HIDDEN_STYLE}>{paneStatus}</div>
+                            <div data-cy="editor-pane-status" role="status" className={chromeStyles.visuallyHidden}>{paneStatus}</div>
                             {!selectedFile ? (
-                                <div style={EMPTY_STATE_STYLE}>
-                                    <Typography id={editorTitleId} component="h2" variant="heading" style={{margin: 0}}>{t('app.selectConfig')}</Typography>
+                                <div className={chromeStyles.emptyState}>
+                                    <Typography id={editorTitleId} component="h2" variant="heading" className={styles.heading}>{t('app.selectConfig')}</Typography>
                                     {loadingFiles && <InlineLoader label={t('app.loadingFiles')} />}
                                 </div>
                             ) : (
@@ -352,11 +349,9 @@ const AppContent = () => {
                                         />
                                     )}
 
-                                    {/* 4px of padding, given back by the margin: the hidden overflow cut the outer 4px
-                                        of focus rings (2px ring, 2px offset) at its edges. */}
-                                    <div style={{ flex: '1 1 0%', display: 'flex', flexDirection: 'column', overflow: 'hidden', padding: '4px', margin: '4px -4px -4px', minWidth: 0 }}>
+                                    <div className={styles.editorBody}>
                                         {loadingFile ? (
-                                            <div style={{ display: 'flex', height: '100%', alignItems: 'center', justifyContent: 'center' }}>
+                                            <div className={styles.loaderCenter}>
                                                 <InlineLoader label={t('app.loadingFile')} />
                                             </div>
                                         ) : (

@@ -9,6 +9,7 @@ import {
 } from '@jahia/moonstone';
 import {useTranslation} from 'react-i18next';
 import {ActionButton} from './ActionButton';
+import styles from './AppHeaderBar.module.css';
 
 export const AppHeaderBar = ({
     title,
@@ -88,7 +89,7 @@ export const AppHeaderBar = ({
                 data-cy="upload-file-input"
                 type="file"
                 ref={uploadInputRef}
-                style={{display: 'none'}}
+                className={styles.uploadInput}
                 accept=".yml,.cfg,.ocmx"
                 onChange={onUploadFileChange}
             />

@@ -2,7 +2,8 @@ import React from 'react';
 import {Build, Chip, Edit, Module, Tooltip} from '@jahia/moonstone';
 import {useTranslation} from 'react-i18next';
 import type {OsgiConfigState} from '../api/osgiService';
-import {VISUALLY_HIDDEN_STYLE} from './AppChrome';
+import {chromeStyles} from './AppChrome';
+import styles from './ConfigStateBadge.module.css';
 
 interface StateStyle {
     color: React.ComponentProps<typeof Chip>['color'];
@@ -39,7 +40,7 @@ const renderChip = (state: string, config: StateStyle, label: string) => (
         // Decorative: the label, or the hidden text of the compact chip, names the state.
         icon={<config.icon aria-hidden="true" focusable="false"/>}
         label={label}
-        style={{flexShrink: 0}}
+        className={styles.chip}
     />
 );
 
@@ -58,8 +59,8 @@ export const ConfigStateBadge = ({state, compact = false, showTooltip = true}: C
     // The compact chip is an icon only, and its tooltip opens on hover: keep the state in text.
     const chip = compact ? (
         <>
-            <span aria-hidden="true" style={{display: 'flex'}}>{renderChip(effectiveState, config, label)}</span>
-            <span style={VISUALLY_HIDDEN_STYLE}>, {t(config.labelKey)}</span>
+            <span aria-hidden="true" className={styles.compactChip}>{renderChip(effectiveState, config, label)}</span>
+            <span className={chromeStyles.visuallyHidden}>, {t(config.labelKey)}</span>
         </>
     ) : renderChip(effectiveState, config, label);
 

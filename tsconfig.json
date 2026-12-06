@@ -26,8 +26,8 @@
         "allowSyntheticDefaultImports": true,
         "esModuleInterop": true,
         "allowJs": true,
-        // The globals of the unit tests: describe, it, expect and vi.
-        "types": ["vitest/globals"],
+        // The globals of the unit tests (describe, it, expect and vi), and the CSS module imports.
+        "types": ["vitest/globals", "vite/client"],
         // moduleResolution node10 ignores "exports", the only types entry of @jahia/ui-extender 2 and
         // of monaco-editor 0.57 (its "typings" names a file it does not ship).
         "paths": {

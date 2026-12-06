@@ -4,10 +4,8 @@ import { diffLines, Change } from 'diff';
 import { useTranslation } from 'react-i18next';
 import { useDialogA11y } from '../hooks/useDialogA11y';
 import { languageOfFile, maskSecrets, secretKeyTester } from '../utils/secretMask';
-// @ts-ignore - plain JS module
-import { VISUALLY_HIDDEN_STYLE as HIDDEN_STYLE } from './AppChrome';
-
-const VISUALLY_HIDDEN_STYLE = HIDDEN_STYLE as React.CSSProperties;
+import { chromeStyles } from './AppChrome';
+import styles from './DiffModal.module.css';
 
 interface DiffModalProps {
     isOpen: boolean;
@@ -95,55 +93,27 @@ export const DiffModal: React.FC<DiffModalProps> = ({
             role="dialog"
             aria-modal="true"
             aria-labelledby={titleId}
-            style={{
-            position: 'fixed',
-            top: 0,
-            left: 0,
-            width: '100%',
-            height: '100%',
-            backgroundColor: 'rgba(20, 25, 30, 0.55)',
-            display: 'flex',
-            alignItems: 'center',
-            justifyContent: 'center',
-            zIndex: 100000,
-            // At 400% zoom the dialog is taller than the window: the overlay scrolls (WCAG 1.4.10).
-            overflowY: 'auto',
-            padding: '16px',
-            boxSizing: 'border-box',
-            backdropFilter: 'blur(4px)',
-            transition: 'all 0.2s ease'
-        }} onClick={onClose}>
+            className={styles.overlay} onClick={onClose}>
             <Paper
+                className={styles.paper}
+                // Moonstone's paper classes set the padding, shadow, radius and background. The
+                // animation names the global keyframes of the <style> block, which a CSS module renames.
                 style={{
-                    width: '900px',
-                    maxWidth: '100%',
-                    margin: 'auto',
                     padding: 0,
-                    display: 'flex',
-                    flexDirection: 'column',
                     boxShadow: '0 25px 70px rgba(0,0,0,0.4)',
                     borderRadius: '10px',
-                    overflow: 'hidden',
-                    border: '1px solid rgba(255,255,255,0.1)',
                     background: '#fff',
                     animation: 'modalSlideIn 0.3s ease-out'
                 }}
                 onClick={e => e.stopPropagation()}
             >
                 {/* Header */}
-                <div style={{
-                    padding: '24px 28px',
-                    borderBottom: '1px solid #f0f0f0',
-                    background: '#fff',
-                    display: 'flex',
-                    alignItems: 'center',
-                    justifyContent: 'space-between'
-                }}>
-                    <Typography id={titleId} component="h2" variant="heading" weight="bold" style={{ fontSize: '18px', color: '#111', margin: 0 }}>
+                <div className={styles.header}>
+                    <Typography id={titleId} component="h2" variant="heading" weight="bold" className={styles.title} style={{ fontSize: '18px', color: '#111' }}>
                         {t('modal.diff.title', { name: filename }) || `Changes: ${filename}`}
                     </Typography>
                     {hasSecrets && (
-                        <div data-cy="diff-modal-toggle-secrets" data-state={secretsVisible ? 'visible' : 'masked'} style={{ marginLeft: 'auto', marginRight: '16px' }}>
+                        <div data-cy="diff-modal-toggle-secrets" data-state={secretsVisible ? 'visible' : 'masked'} className={styles.secretsToggle}>
                             <Button
                                 variant="ghost"
                                 label={secretsVisible ? t('editor.button.hideSecrets') : t('editor.button.showSecretsInDiff')}
@@ -165,36 +135,20 @@ export const DiffModal: React.FC<DiffModalProps> = ({
                 </div>
 
                 {/* Body */}
-                <div style={{ padding: '24px 28px', display: 'flex', flexDirection: 'column', gap: '24px' }}>
+                <div className={styles.body}>
                     {/* Focusable and named, so the keyboard can scroll a long diff (WCAG 2.1.1). */}
                     <div
                         data-cy="diff-modal-changes"
-                        className="osgi-scroll-region"
+                        className={`osgi-scroll-region ${styles.changes}`}
                         role="region"
                         aria-label={t('modal.diff.changes')}
                         tabIndex={0}
                         // The dialog opens on the changes, which are what it is for: with secrets in the
                         // file it opened on "Show secrets", one Enter away from revealing them (WCAG 2.4.3).
                         data-autofocus
-                        style={{
-                        fontFamily: 'monospace',
-                        whiteSpace: 'pre-wrap',
-                        backgroundColor: '#f5f5f5',
-                        padding: '16px',
-                        borderRadius: '4px',
-                        maxHeight: '60vh',
-                        overflowY: 'auto',
-                        border: '1px solid #e0e0e0',
-                        fontSize: '13px',
-                        lineHeight: '1.5'
-                    }}>
+                    >
                         {parts.map(({ part, text }, index: number) => {
-                            const style: React.CSSProperties = {
-                                backgroundColor: part.added ? '#e6ffec' : part.removed ? '#ffebe9' : 'transparent',
-                                color: part.added ? '#1e7e34' : part.removed ? '#cb2431' : '#333',
-                                display: 'block',
-                                textDecoration: 'none'
-                            };
+                            const partClassName = `${styles.part} ${part.added ? styles.partAdded : part.removed ? styles.partRemoved : styles.partSame}`;
                             // diffLines returns parts that end with newline usually
                             const lines = (secretsVisible ? part.value : text).replace(/\n$/, '').split('\n');
                             // Added and removed lines differed only by colour (WCAG 1.4.1, 1.3.1): each
@@ -203,11 +157,11 @@ export const DiffModal: React.FC<DiffModalProps> = ({
                             const spoken = part.added ? t('modal.diff.added') : part.removed ? t('modal.diff.removed') : null;
                             const Tag = part.added ? 'ins' : part.removed ? 'del' : 'span';
                             return (
-                                <Tag key={index} data-diff={part.added ? 'added' : part.removed ? 'removed' : 'same'} style={style}>
+                                <Tag key={index} data-diff={part.added ? 'added' : part.removed ? 'removed' : 'same'} className={partClassName}>
                                     {lines.map((line, lineIndex) => (
-                                        <span key={lineIndex} style={{ display: 'block' }}>
-                                            <span aria-hidden="true" style={{ display: 'inline-block', width: '2ch', userSelect: 'none' }}>{marker}</span>
-                                            {spoken && <span style={VISUALLY_HIDDEN_STYLE}>{spoken} </span>}
+                                        <span key={lineIndex} className={styles.line}>
+                                            <span aria-hidden="true" className={styles.marker}>{marker}</span>
+                                            {spoken && <span className={chromeStyles.visuallyHidden}>{spoken} </span>}
                                             {line}
                                         </span>
                                     ))}
@@ -218,14 +172,7 @@ export const DiffModal: React.FC<DiffModalProps> = ({
                 </div>
 
                 {/* Footer */}
-                <div style={{
-                    padding: '20px 28px',
-                    borderTop: '1px solid #f0f0f0',
-                    display: 'flex',
-                    justifyContent: 'flex-end',
-                    gap: '14px',
-                    background: '#fafafa'
-                }}>
+                <div className={styles.footer}>
                     <div data-cy="diff-modal-cancel">
                         <Button label={t('modal.cancel')} variant="ghost" onClick={onClose} />
                     </div>

@@ -1,6 +1,7 @@
 import React from 'react';
 import {render, screen} from '@testing-library/react';
 import {ConfigStateBadge} from './ConfigStateBadge';
+import chromeStyles from './AppChrome.module.css';
 
 vi.mock('react-i18next', () => ({
     useTranslation: () => ({t: (key: string) => key})
@@ -20,7 +21,7 @@ describe('ConfigStateBadge', () => {
         const chip = container.querySelector('[data-cy="config-state-badge-module_default"]');
         expect(chip).toBeInTheDocument();
         expect(chip.closest('[aria-hidden="true"]')).not.toBeNull();
-        expect(screen.getByText(/configState\.badge\.moduleDefault/).style.position).toBe('absolute');
+        expect(screen.getByText(/configState\.badge\.moduleDefault/)).toHaveClass(chromeStyles.visuallyHidden);
     });
 
     it('falls back to the user state for unknown values', () => {

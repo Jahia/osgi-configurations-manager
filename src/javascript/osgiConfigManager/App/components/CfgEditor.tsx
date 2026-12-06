@@ -32,7 +32,8 @@ import type { ModalConfig } from '../hooks/osgiTypes';
 // The entries of a .cfg file, as configUtils parses them.
 type CfgEntry = ReturnType<typeof parseCfgContent>[number];
 import { secretKeyTester } from '../utils/secretMask';
-import {CHROME_TOKENS, FLOATING_TOOLTIP_STYLE, PANEL_ACTIONS_STYLE, scrollBehavior, VISUALLY_HIDDEN_STYLE} from './AppChrome';
+import {CHROME_TOKENS, chromeStyles, scrollBehavior} from './AppChrome';
+import styles from './CfgEditor.module.css';
 
 const MANAGER_SELF_PID = 'org.jahia.modules.osgiconfigmanager';
 const MANAGER_PASSPHRASE_KEY = 'cryptoSecret';
@@ -78,36 +79,20 @@ const cfgTableHeaderCellStyle: React.CSSProperties = {
     paddingBottom: '8px'
 };
 
-const cfgRowBaseCellStyle: React.CSSProperties = {
+// Inline: Moonstone's .moonstone-tableBodyCell.moonstone-tableBodyCell sets padding: 0, and its
+// flexFluid sets flex and min-width. The rest of the cell style is in .rowCell and .iconCell.
+const cfgRowCellPadding: React.CSSProperties = {
     paddingTop: '8px',
-    paddingBottom: '8px',
-    height: 'auto',
-    alignItems: 'flex-start'
+    paddingBottom: '8px'
 };
 
-const cfgRowIconCellStyle: React.CSSProperties = {
-    ...cfgRowBaseCellStyle,
-    justifyContent: 'center',
-    paddingTop: '12px'
-};
-
-// The field border is the only cue that a cell is editable: gray (#7a7f88) is 4:1 on white, where
-// gray_light40 was 1.14:1 (WCAG 1.4.11).
-const cfgTextInputStyle: React.CSSProperties = {
-    color: CHROME_TOKENS.strongTextColor,
-    border: '1px solid var(--color-gray)',
-    borderRadius: '4px',
-    padding: '6px 8px',
-    transition: 'border-color 0.2s',
-    width: '100%',
-    background: 'var(--color-white)'
+const cfgRowIconCellPadding: React.CSSProperties = {
+    paddingTop: '12px',
+    paddingBottom: '8px'
 };
 
 // success (#6abb6d) was 2.35:1 on white; success_dark is 5.6:1 (WCAG 1.4.3).
 const cfgCommentColor = 'var(--color-success_dark)';
-
-// An error is said in words under the field, and drawn in a colour of at least 3:1 (WCAG 1.4.11).
-const cfgErrorColor = 'var(--color-danger_dark)';
 
 const VALUE_HINT_MAX_OPTIONS = 5;
 
@@ -181,18 +166,9 @@ const CfgEditorFooter = ({
 }) => (
     <div
         data-cy="cfg-editor-footer"
-        style={{
-            borderTop: `1px solid ${CHROME_TOKENS.panelBorderColor}`,
-            marginTop: '12px',
-            paddingTop: '12px',
-            display: 'flex',
-            justifyContent: 'space-between',
-            gap: '12px',
-            flexWrap: 'wrap',
-            background: CHROME_TOKENS.panelBackgroundColor
-        }}
+        className={styles.footer}
     >
-        <div style={{...PANEL_ACTIONS_STYLE, gap: '8px', flexWrap: 'wrap'}}>
+        <div className={styles.footerActions}>
             <EditorToolbarButton
                 dataCy="cfg-add-property"
                 tooltip={t('tooltip.addProperty')}
@@ -228,7 +204,7 @@ const CfgEditorFooter = ({
             )}
         </div>
         {visualFormattingControlsEnabled && (
-            <div data-cy="cfg-editor-toolbar" style={{...PANEL_ACTIONS_STYLE, gap: '8px', flexWrap: 'wrap'}}>
+            <div data-cy="cfg-editor-toolbar" className={styles.footerActions}>
                 <EditorToolbarButton
                     dataCy="cfg-toggle-comments"
                     tooltip={t('tooltip.toggleComments')}
@@ -258,32 +234,32 @@ const CfgEditorHeader = ({t}: {t: TFunction}) => (
     <thead>
         <TableRow tabIndex={undefined}>
             <TableBodyCell component="th" scope="col" style={{...cfgTableHeaderCellStyle, ...CFG_COLUMN_WIDTHS.drag}}>
-                <span style={VISUALLY_HIDDEN_STYLE}>{t('editor.header.reorder')}</span>
+                <span className={chromeStyles.visuallyHidden}>{t('editor.header.reorder')}</span>
             </TableBodyCell>
             <TableBodyCell component="th" scope="col" style={{...cfgTableHeaderCellStyle, ...CFG_COLUMN_WIDTHS.type}}>
-                <span style={VISUALLY_HIDDEN_STYLE}>{t('editor.header.type')}</span>
+                <span className={chromeStyles.visuallyHidden}>{t('editor.header.type')}</span>
             </TableBodyCell>
 
             <TableBodyCell component="th" scope="col" data-cy="cfg-header-property" style={{...cfgTableHeaderCellStyle, ...CFG_COLUMN_WIDTHS.property}}>
-                <Typography variant="caption" weight="bold" style={{color: CHROME_TOKENS.strongTextColor}}>
+                <Typography variant="caption" weight="bold" className={styles.headerLabel}>
                     {t('editor.header.property')}
                 </Typography>
             </TableBodyCell>
 
             <TableBodyCell component="th" scope="col" data-cy="cfg-header-value" style={{...cfgTableHeaderCellStyle, ...CFG_COLUMN_WIDTHS.value}}>
-                <Typography variant="caption" weight="bold" style={{color: CHROME_TOKENS.strongTextColor}}>
+                <Typography variant="caption" weight="bold" className={styles.headerLabel}>
                     {t('editor.header.value')}
                 </Typography>
             </TableBodyCell>
 
-            <TableBodyCell component="th" scope="col" style={{...cfgTableHeaderCellStyle, ...CFG_COLUMN_WIDTHS.security, justifyContent: 'center'}}>
-                <Typography variant="caption" weight="bold" style={{color: CHROME_TOKENS.strongTextColor}}>
+            <TableBodyCell component="th" scope="col" className={styles.centered} style={{...cfgTableHeaderCellStyle, ...CFG_COLUMN_WIDTHS.security}}>
+                <Typography variant="caption" weight="bold" className={styles.headerLabel}>
                     {t('editor.header.encrypted')}
                 </Typography>
             </TableBodyCell>
 
             <TableBodyCell component="th" scope="col" style={{...cfgTableHeaderCellStyle, ...CFG_COLUMN_WIDTHS.actions}}>
-                <span style={VISUALLY_HIDDEN_STYLE}>{t('editor.header.actions')}</span>
+                <span className={chromeStyles.visuallyHidden}>{t('editor.header.actions')}</span>
             </TableBodyCell>
         </TableRow>
     </thead>
@@ -299,7 +275,7 @@ interface AutoResizeTextAreaProps extends Omit<React.TextareaHTMLAttributes<HTML
     preventNewlines?: boolean;
 }
 
-const AutoResizeTextArea = ({ value, onChange, placeholder, style, onFocus, onBlur, inputRef, preventNewlines, ...props }: AutoResizeTextAreaProps) => {
+const AutoResizeTextArea = ({ value, onChange, placeholder, className, style, onFocus, onBlur, inputRef, preventNewlines, ...props }: AutoResizeTextAreaProps) => {
     const textareaRef = useRef<HTMLTextAreaElement | null>(null);
     const [fieldSizing] = useState(supportsFieldSizing);
 
@@ -373,21 +349,9 @@ const AutoResizeTextArea = ({ value, onChange, placeholder, style, onFocus, onBl
             onMouseDown={(e) => e.stopPropagation()}
             // osgi-cfg-field draws the focus outline (index.tsx): outline: none left only the row
             // background, 1.14:1, to show which field had the keyboard (WCAG 2.4.7).
-            className="osgi-cfg-field"
+            className={`osgi-cfg-field ${styles.autoResizeTextArea}${className ? ` ${className}` : ''}`}
             style={{
-                width: '100%',
-                resize: 'none',
-                overflowY: 'auto',
                 fieldSizing: fieldSizing ? 'content' : undefined,
-                minHeight: '32px', // Standard input height
-                border: 'none',
-                background: 'transparent',
-                fontFamily: 'inherit',
-                fontSize: 'inherit',
-                padding: '6px 0', // Alignment with other inputs
-                lineHeight: '1.5',
-                boxSizing: 'border-box',
-                display: 'block',
                 ...style
             }}
             {...props}
@@ -850,28 +814,24 @@ export const CfgEditor = ({
     return (
         // minHeight 0, not overflow hidden: the table scrolls in its own box, and a hidden overflow
         // here cut the focus rings of the filter and of the footer buttons at the edges.
-        <div style={{ display: 'flex', flexDirection: 'column', gap: '10px', height: '100%', minHeight: 0 }}>
+        <div className={styles.editor}>
             {overlay && createPortal(
-                <div style={{
-                    ...FLOATING_TOOLTIP_STYLE,
-                    top: overlay.top,
-                    left: overlay.left,
-                    width: overlay.width,
-                    minHeight: overlay.minHeight,
-                    maxWidth: '600px',
-                    whiteSpace: 'pre-wrap',
-                    wordBreak: 'break-word',
-                    padding: '8px 12px',
-                    lineHeight: '1.4',
-                    fontFamily: 'monospace'
-                }}>
+                <div
+                    className={styles.secretOverlay}
+                    style={{
+                        top: overlay.top,
+                        left: overlay.left,
+                        width: overlay.width,
+                        minHeight: overlay.minHeight
+                    }}
+                >
                     {overlay.text}
                 </div>,
                 document.body
             )}
 
-            <div data-cy="cfg-filter" style={{display: 'flex', alignItems: 'center', gap: '12px'}}>
-                <div style={{flex: '1 1 auto', maxWidth: '480px'}}>
+            <div data-cy="cfg-filter" className={styles.filterBar}>
+                <div className={styles.filterField}>
                     <SearchInput
                         value={filter}
                         aria-label={t('editor.filter.label')}
@@ -883,24 +843,24 @@ export const CfgEditor = ({
                 {/* Mounted before the count appears, so screen readers announce it (WCAG 4.1.3). */}
                 <div role="status">
                     {filtering && (
-                        <Typography variant="caption" data-cy="cfg-filter-count" style={{color: 'var(--color-gray_dark)'}}>
+                        <Typography variant="caption" data-cy="cfg-filter-count" className={styles.mutedText}>
                             {t('editor.filter.count', {count: filterCount})}
                         </Typography>
                     )}
                 </div>
             </div>
-            <div role="status" data-cy="cfg-reorder-status" style={VISUALLY_HIDDEN_STYLE}>{reorderAnnouncement}</div>
+            <div role="status" data-cy="cfg-reorder-status" className={chromeStyles.visuallyHidden}>{reorderAnnouncement}</div>
             {showRequiredLegend && (
-                <Typography variant="caption" data-cy="cfg-required-legend" style={{color: 'var(--color-gray_dark)'}}>
+                <Typography variant="caption" data-cy="cfg-required-legend" className={styles.mutedText}>
                     {t('editor.required.legend')}
                 </Typography>
             )}
 
             {/* The revealed-secret overlay closes when the focus moves: it could cover the next row's
                 field (WCAG 2.4.11). */}
-            <div style={{ flex: 1, overflow: 'auto' }} onScroll={() => setOverlay(null)} onFocusCapture={() => setOverlay(null)}>
+            <div className={styles.tableScroll} onScroll={() => setOverlay(null)} onFocusCapture={() => setOverlay(null)}>
                 {/* osgi-cfg-table: index.tsx lets its cells overflow, so that focus rings are not cut. */}
-                <Table className="osgi-cfg-table" aria-label={t('editor.aria.table')} style={{ width: '100%', minWidth: CFG_TABLE_MIN_WIDTH }}>
+                <Table className={`osgi-cfg-table ${styles.table}`} aria-label={t('editor.aria.table')} style={{ minWidth: CFG_TABLE_MIN_WIDTH }}>
                     <CfgEditorHeader t={t} />
                     <TableBody>
                         {Array.isArray(entries) && entries.map((entry, index) => {
@@ -932,8 +892,9 @@ export const CfgEditor = ({
                             const commentValue = type === 'comment' && value.startsWith('#') ? value.substring(1).trimStart() : value;
                             const isSecretVisible = visibleSecrets[index];
 
+                            // Inline: Moonstone's row classes set the border, height, min-height and
+                            // align-items, with selectors that a class does not beat.
                             const rowStyle = {
-                                cursor: 'default',
                                 backgroundColor: isSelected ? CHROME_TOKENS.selectionColor : 'transparent',
                                 borderBottom: '1px solid var(--color-gray_light40)',
                                 height: 'auto',
@@ -949,7 +910,7 @@ export const CfgEditor = ({
                                     data-cy={`cfg-row-${index}`}
                                     aria-current={isSelected ? 'true' : undefined}
                                     style={rowStyle}
-                                    className={draggedIndex === index ? "moonstone-drag" : ""}
+                                    className={draggedIndex === index ? `moonstone-drag ${styles.row}` : styles.row}
                                     draggable={dragArmedIndex === index}
                                     onDragStart={(e) => handleDragStart(e, index)}
                                     onDragOver={(e) => handleDragOver(e, index)}
@@ -964,7 +925,8 @@ export const CfgEditor = ({
                                         data-selected={isSelected ? 'true' : undefined}
                                         // The selected row has a bar as well as its tint, so that the selection is
                                         // not shown by colour alone (WCAG 1.4.1); a border, kept in forced colours.
-                                        style={{ ...cfgRowIconCellStyle, ...CFG_COLUMN_WIDTHS.drag, cursor: filtering ? 'default' : 'grab', borderLeft: `3px solid ${isSelected ? 'var(--color-accent_dark_contrast)' : 'transparent'}` }}
+                                        className={styles.iconCell}
+                                        style={{ ...cfgRowIconCellPadding, ...CFG_COLUMN_WIDTHS.drag, cursor: filtering ? 'default' : 'grab', borderLeft: `3px solid ${isSelected ? 'var(--color-accent_dark_contrast)' : 'transparent'}` }}
                                         onMouseDown={() => { if (!filtering) setDragArmedIndex(index); }}
                                         onTouchStart={() => { if (!filtering) setDragArmedIndex(index); }}
                                     >
@@ -977,7 +939,7 @@ export const CfgEditor = ({
                                         <button
                                             type="button"
                                             data-cy={`cfg-reorder-${index}`}
-                                            className="osgi-cfg-icon-button"
+                                            className={`osgi-cfg-icon-button ${styles.reorderButton}`}
                                             aria-label={t('editor.aria.reorder', {name})}
                                             onClick={(e) => e.stopPropagation()}
                                             onKeyDown={(e) => {
@@ -989,71 +951,66 @@ export const CfgEditor = ({
                                                     moveEntry(index, 1, 'cfg-reorder');
                                                 }
                                             }}
-                                            style={{ background: 'none', border: 'none', padding: 0, margin: 0, cursor: 'grab', display: 'flex', alignItems: 'center', color: 'var(--color-gray_dark)' }}
                                         >
                                             <HandleDrag />
                                         </button>
                                         </WithTooltip>
                                     </TableBodyCell>
 
-                                    <TableBodyCell style={{ ...cfgRowIconCellStyle, ...CFG_COLUMN_WIDTHS.type }}>
+                                    <TableBodyCell className={styles.iconCell} style={{ ...cfgRowIconCellPadding, ...CFG_COLUMN_WIDTHS.type }}>
                                         {/* Decorative: the row's field is named as a comment. */}
-                                        {type === 'comment' && <Comments size="small" aria-hidden="true" focusable="false" style={{ color: cfgCommentColor }} />}
+                                        {type === 'comment' && <Comments size="small" aria-hidden="true" focusable="false" className={styles.commentIcon} />}
                                     </TableBodyCell>
 
                                     {type === 'comment' ? (
                                         <>
                                             <TableBodyCell
                                                 colSpan={2}
+                                                className={`${styles.rowCell} ${styles.commentCell}`}
                                                 style={{
-                                                    ...cfgRowBaseCellStyle,
-                                                    ...CFG_COLUMN_WIDTHS.property,
-                                                    width: 'auto'
+                                                    ...cfgRowCellPadding,
+                                                    ...CFG_COLUMN_WIDTHS.property
                                                 }}
                                             >
-                                                <div style={{ display: 'flex', alignItems: 'flex-start', gap: '6px', width: '100%' }}>
-                                                    <Typography style={{
-                                                        color: cfgCommentColor,
-                                                        fontWeight: 'bold',
-                                                        fontSize: '14px',
-                                                        lineHeight: '32px',
-                                                        flexShrink: 0,
-                                                        paddingLeft: '8px'
-                                                    }}>#</Typography>
+                                                <div className={styles.fieldRow}>
+                                                    {/* Inline: Moonstone's Typography classes set the font and the padding. */}
+                                                    <Typography
+                                                        className={styles.commentMarker}
+                                                        style={{
+                                                            fontWeight: 'bold',
+                                                            fontSize: '14px',
+                                                            lineHeight: '32px',
+                                                            paddingLeft: '8px'
+                                                        }}
+                                                    >#</Typography>
                                                     <AutoResizeTextArea
                                                         inputRef={el => setInputRef(index, 'value', el)}
                                                         aria-label={t('editor.aria.comment', {name})}
                                                         value={commentValue}
                                                         onChange={e => onUpdate(index, 'value', '# ' + e.target.value)}
                                                         onFocus={() => handleInputFocus(index)}
-                                                        style={{
-                                                            ...cfgTextInputStyle,
-                                                            color: cfgCommentColor,
-                                                            fontStyle: 'italic',
-                                                            border: 'none',
-                                                            paddingLeft: 0
-                                                        }}
+                                                        className={`${styles.textInput} ${styles.commentInput}`}
                                                     />
                                                 </div>
                                             </TableBodyCell>
 
-                                            <TableBodyCell style={{ ...cfgRowBaseCellStyle, ...CFG_COLUMN_WIDTHS.security }}></TableBodyCell>
+                                            <TableBodyCell className={styles.rowCell} style={{ ...cfgRowCellPadding, ...CFG_COLUMN_WIDTHS.security }}></TableBodyCell>
                                         </>
                                     ) : type === 'empty' ? (
                                         <>
-                                            <TableBodyCell style={{ ...cfgRowBaseCellStyle, ...CFG_COLUMN_WIDTHS.property }}></TableBodyCell>
-                                            <TableBodyCell style={{ ...cfgRowBaseCellStyle, ...CFG_COLUMN_WIDTHS.value }}>
-                                                <Typography variant="caption" style={{ color: 'var(--color-gray_dark)', fontStyle: 'italic', paddingLeft: '8px' }}>
+                                            <TableBodyCell className={styles.rowCell} style={{ ...cfgRowCellPadding, ...CFG_COLUMN_WIDTHS.property }}></TableBodyCell>
+                                            <TableBodyCell className={styles.rowCell} style={{ ...cfgRowCellPadding, ...CFG_COLUMN_WIDTHS.value }}>
+                                                <Typography variant="caption" className={styles.emptyLineLabel} style={{ paddingLeft: '8px' }}>
                                                     {t('editor.emptyLine')}
                                                 </Typography>
                                             </TableBodyCell>
-                                            <TableBodyCell style={{ ...cfgRowBaseCellStyle, ...CFG_COLUMN_WIDTHS.security }}></TableBodyCell>
+                                            <TableBodyCell className={styles.rowCell} style={{ ...cfgRowCellPadding, ...CFG_COLUMN_WIDTHS.security }}></TableBodyCell>
                                         </>
                                     ) : (
                                         <>
-                                            <TableBodyCell style={{ ...cfgRowBaseCellStyle, ...CFG_COLUMN_WIDTHS.property }}>
-                                                <div style={{ display: 'flex', flexDirection: 'column', gap: '4px', width: '100%', minWidth: 0 }}>
-                                                <div style={{ display: 'flex', alignItems: 'flex-start', gap: '6px', width: '100%' }}>
+                                            <TableBodyCell className={styles.rowCell} style={{ ...cfgRowCellPadding, ...CFG_COLUMN_WIDTHS.property }}>
+                                                <div className={styles.fieldStack}>
+                                                <div className={styles.fieldRow}>
                                                     <AutoResizeTextArea
                                                         inputRef={el => setInputRef(index, 'key', el)}
                                                         data-cy={`cfg-key-${index}`}
@@ -1065,7 +1022,7 @@ export const CfgEditor = ({
                                                         onFocus={() => handleInputFocus(index)}
                                                         preventNewlines={true}
                                                         placeholder={t('editor.placeholder.key')}
-                                                        style={keyProblem ? {...cfgTextInputStyle, border: `2px solid ${cfgErrorColor}`} : cfgTextInputStyle}
+                                                        className={keyProblem ? `${styles.textInput} ${styles.textInputError}` : styles.textInput}
                                                     />
                                                     {propertyMap.get(key) && (
                                                         <Tooltip label={<CfgMetatypeInfoTooltip property={propertyMap.get(key)} />}>
@@ -1074,27 +1031,12 @@ export const CfgEditor = ({
                                                             <button
                                                                 type="button"
                                                                 data-cy={`cfg-metatype-info-${index}`}
-                                                                className="osgi-cfg-icon-button"
+                                                                className={`osgi-cfg-icon-button ${styles.metatypeInfoButton}`}
                                                                 aria-label={t('editor.aria.metatypeInfo', {name})}
                                                                 onClick={e => e.stopPropagation()}
-                                                                style={{
-                                                                    padding: 0,
-                                                                    fontFamily: 'inherit',
-                                                                    width: '20px',
-                                                                    height: '20px',
-                                                                    borderRadius: '50%',
-                                                                    border: '1px solid var(--color-accent_light_plain60)',
-                                                                    background: 'var(--color-accent_light_plain20)',
-                                                                    color: 'var(--color-accent_dark)',
-                                                                    display: 'flex',
-                                                                    alignItems: 'center',
-                                                                    justifyContent: 'center',
-                                                                    fontSize: '12px',
-                                                                    fontWeight: 700,
-                                                                    cursor: 'help',
-                                                                    marginTop: '6px',
-                                                                    flexShrink: 0
-                                                                }}
+                                                                // Inline: .osgi-cfg-icon-button:focus-visible (index.tsx) sets a
+                                                                // 4px radius that a class loses to.
+                                                                style={{borderRadius: '50%'}}
                                                             >
                                                                 <span aria-hidden="true">i</span>
                                                             </button>
@@ -1102,27 +1044,27 @@ export const CfgEditor = ({
                                                     )}
                                                 </div>
                                                 {keyProblem && (
-                                                    <Typography id={keyErrorId} data-cy={`cfg-key-error-${index}`} variant="caption" style={{color: cfgErrorColor}}>
+                                                    <Typography id={keyErrorId} data-cy={`cfg-key-error-${index}`} variant="caption" className={styles.errorText}>
                                                         {keyProblem}
                                                     </Typography>
                                                 )}
                                                 </div>
                                             </TableBodyCell>
 
-                                            <TableBodyCell data-cy={`cfg-value-cell-${index}`} style={{ ...cfgRowBaseCellStyle, ...CFG_COLUMN_WIDTHS.value }}>
-                                                <div style={{ display: 'flex', flexDirection: 'column', gap: '4px', width: '100%', minWidth: 0 }}>
+                                            <TableBodyCell data-cy={`cfg-value-cell-${index}`} className={styles.rowCell} style={{ ...cfgRowCellPadding, ...CFG_COLUMN_WIDTHS.value }}>
+                                                <div className={styles.fieldStack}>
                                                 <div
-                                                    style={{ display: 'flex', alignItems: 'flex-start', gap: '4px', width: '100%', position: 'relative' }}
+                                                    className={styles.valueRow}
                                                     onMouseEnter={(e) => (isMasked && isSecretVisible) ? handleMouseEnter(e, value) : null}
                                                     onMouseLeave={() => setOverlay(null)}
                                                 >
                                                     {/* The mark sits by the value it is about, which carries aria-required. */}
                                                     {valueRequired && (
-                                                        <span aria-hidden="true" data-cy={`cfg-required-${index}`} style={{color: cfgErrorColor, fontWeight: 700, lineHeight: '32px', flexShrink: 0}}>*</span>
+                                                        <span aria-hidden="true" data-cy={`cfg-required-${index}`} className={styles.requiredMark}>*</span>
                                                     )}
                                                     {isMasked ? (
                                                         <div
-                                                            style={{ flex: 1, minWidth: 0, display: 'flex', alignItems: 'center', gap: '4px' }}
+                                                            className={styles.maskedField}
                                                             onMouseDown={(e) => e.stopPropagation()}
                                                             draggable={false}
                                                             onDragStart={(e) => { e.preventDefault(); e.stopPropagation(); }}
@@ -1131,7 +1073,7 @@ export const CfgEditor = ({
                                                                 bordered box around this bordered field, a field inside a field. */}
                                                             <input
                                                                 ref={el => setInputRef(index, 'value', el)}
-                                                                className="osgi-cfg-field"
+                                                                className={`osgi-cfg-field ${styles.textInput} ${styles.maskedInput}`}
                                                                 data-cy={`cfg-value-${index}`}
                                                                 value={value}
                                                                 onChange={e => onUpdate(index, 'value', e.target.value)}
@@ -1144,7 +1086,6 @@ export const CfgEditor = ({
                                                                 autoComplete="new-password"
                                                                 spellCheck={false}
                                                                 type={!isSecretVisible ? 'password' : 'text'}
-                                                                style={{ ...cfgTextInputStyle, font: 'inherit', lineHeight: '1.5', boxSizing: 'border-box', flex: '1 1 auto', minWidth: 0, width: 'auto' }}
                                                             />
                                                             {/* 24px, centred on the field: at 16px it sat high and overlapped
                                                                 the field's target (WCAG 2.5.8). */}
@@ -1169,20 +1110,20 @@ export const CfgEditor = ({
                                                             aria-label={t('editor.aria.value', {name})}
                                                             aria-required={valueRequired ? 'true' : undefined}
                                                             aria-describedby={valueHint ? valueHintId : undefined}
-                                                            style={cfgTextInputStyle}
+                                                            className={styles.textInput}
                                                         />
                                                     )}
 
                                                 </div>
                                                 {valueHint && (
-                                                    <Typography id={valueHintId} data-cy={`cfg-value-hint-${index}`} variant="caption" style={{color: 'var(--color-gray_dark)'}}>
+                                                    <Typography id={valueHintId} data-cy={`cfg-value-hint-${index}`} variant="caption" className={styles.mutedText}>
                                                         {valueHint}
                                                     </Typography>
                                                 )}
                                                 </div>
                                             </TableBodyCell>
 
-                                            <TableBodyCell style={{ ...cfgRowIconCellStyle, ...CFG_COLUMN_WIDTHS.security }}>
+                                            <TableBodyCell className={styles.iconCell} style={{ ...cfgRowIconCellPadding, ...CFG_COLUMN_WIDTHS.security }}>
                                                 <WithTooltip label={t('editor.encryptValueOf', {key: key || `#${index + 1}`})}>
                                                     <Checkbox
                                                         data-cy={`cfg-encrypted-${index}`}
@@ -1200,13 +1141,13 @@ export const CfgEditor = ({
                                         </>
                                     )}
 
-                                    <TableBodyCell style={{ ...cfgRowIconCellStyle, ...CFG_COLUMN_WIDTHS.actions, gap: '2px' }}>
+                                    <TableBodyCell className={`${styles.iconCell} ${styles.actionsCell}`} style={{ ...cfgRowIconCellPadding, ...CFG_COLUMN_WIDTHS.actions }}>
                                         {/* Move up / down in one click: dragging was the only way with a pointer
                                             (WCAG 2.5.7). Out of the Tab order, where the handle's arrow keys
                                             already do it, so a row does not cost two more Tab stops. Default size,
                                             24px: at 16px the three targets overlapped (WCAG 2.5.8). A flex row, as each
                                             tooltip wraps its button in a block. */}
-                                        <div style={{ display: 'flex', alignItems: 'center', gap: '2px' }}>
+                                        <div className={styles.rowActions}>
                                         <WithTooltip label={t('editor.aria.moveUp', {name})}>
                                             <Button
                                                 data-cy={`cfg-move-up-${index}`}
@@ -1257,8 +1198,8 @@ export const CfgEditor = ({
                         {emptyTableMessage && (
                             <TableRow tabIndex={undefined} data-cy="cfg-table-empty">
                                 {/* headers="": a screen reader otherwise reads the six column headers first. */}
-                                <TableBodyCell colSpan={6} headers="" style={{...cfgRowBaseCellStyle, justifyContent: 'center', padding: '16px'}}>
-                                    <Typography variant="body" style={{color: 'var(--color-gray_dark)', whiteSpace: 'normal'}}>
+                                <TableBodyCell colSpan={6} headers="" className={`${styles.rowCell} ${styles.centered}`} style={{padding: '16px'}}>
+                                    <Typography variant="body" className={styles.emptyMessage}>
                                         {emptyTableMessage}
                                     </Typography>
                                 </TableBodyCell>

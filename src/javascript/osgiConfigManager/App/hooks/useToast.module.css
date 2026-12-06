@@ -1,0 +1,35 @@
+.icon {
+    flex-shrink: 0;
+}
+
+/* The max-width leaves the 20px edge of useToast's EDGE on both sides. */
+.stack {
+    position: fixed;
+    z-index: 10000;
+    display: flex;
+    gap: 8px;
+    max-width: calc(100vw - 40px);
+}
+
+.card {
+    padding: 8px 4px 8px 12px;
+    border-radius: 6px;
+    background: var(--color-white);
+    box-shadow: 0 4px 12px rgba(0, 0, 0, 0.15);
+    /* Transparent, so that forced colours, which drop the shadow, draw an edge. */
+    border: 1px solid transparent;
+    display: flex;
+    align-items: center;
+    gap: 8px;
+    min-width: 280px;
+    max-width: 520px;
+    box-sizing: border-box;
+}
+
+.message {
+    flex: 1;
+}
+
+.dismiss {
+    flex-shrink: 0;
+}

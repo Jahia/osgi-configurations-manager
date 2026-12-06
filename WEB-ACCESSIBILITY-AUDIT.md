@@ -6,6 +6,10 @@ An audit of web content, run on 2026-10-29. Read the executive summary for the v
 
 What was audited, with what, and under which settings.
 
+The file names and the style constants in this audit, such as `AppChrome.jsx` and
+`APP_LAYOUT_STYLE`, refer to the code of 2026-10-29. The sources are now `.ts` and `.tsx` files,
+and the static styles moved to the `*.module.css` file beside each component.
+
 | Field | Value |
 |---|---|
 | Date | 2026-10-29 |

@@ -10,11 +10,8 @@ import {ActionButton} from './ActionButton';
 import {configFileKind} from '../utils/configIdentity';
 import type {OsgiFile} from '../hooks/osgiTypes';
 import type {ValidationError} from '../hooks/useOsgiConfigs';
-import {
-    CHROME_TOKENS,
-    PANEL_HEADER_STYLE,
-    VISUALLY_HIDDEN_STYLE
-} from './AppChrome';
+import {chromeStyles} from './AppChrome';
+import styles from './SelectedFileHeader.module.css';
 
 const BLOCKED_REASON_DELAY_MS = 1500;
 const LISTED_ERRORS = 5;
@@ -24,25 +21,6 @@ const LISTED_ERRORS = 5;
 const UNSAVED_ANNOUNCE_DELAY_MS = 1000;
 const UNSAVED_RESET_DELAY_MS = 2000;
 const UNSAVED_MESSAGE_LIFETIME_MS = 5000;
-
-// warning_dark on warning_plain20 is 6.69:1 (WCAG 1.4.3); its border, 3:1 or more, keeps the chip's
-// shape in forced colours.
-const UNSAVED_CHIP_STYLE: React.CSSProperties = {
-    display: 'inline-flex',
-    alignItems: 'center',
-    padding: '2px 8px',
-    borderRadius: '4px',
-    border: '1px solid var(--color-warning_dark)',
-    background: 'var(--color-warning_plain20)',
-    color: 'var(--color-warning_dark)',
-    fontSize: '0.75rem',
-    fontWeight: 'bold',
-    lineHeight: '1.4',
-    whiteSpace: 'nowrap',
-    flexShrink: 0
-};
-
-const WRAP_STYLE: React.CSSProperties = {overflowWrap: 'anywhere', wordBreak: 'break-word'};
 
 const useUnsavedAnnouncement = (hasUnsaved: boolean, fileName: string, message: string) => {
     const [announcement, setAnnouncement] = useState('');
@@ -78,12 +56,6 @@ const useUnsavedAnnouncement = (hasUnsaved: boolean, fileName: string, message: 
     }, [hasUnsaved]);
 
     return announcement;
-};
-
-const BLOCKED_REASON_STYLE: React.CSSProperties = {
-    maxWidth: '420px',
-    color: 'var(--color-danger_dark)',
-    textAlign: 'right'
 };
 
 export const SelectedFileHeader = ({
@@ -137,31 +109,31 @@ export const SelectedFileHeader = ({
     const unsavedAnnouncement = useUnsavedAnnouncement(hasUnsaved, selectedFile.name, t('app.unsavedAnnouncement', {name: selectedFile.name, interpolation: {escapeValue: false}}));
 
     return (
-        <div style={{...PANEL_HEADER_STYLE, alignItems: 'flex-start', columnGap: '16px', rowGap: '6px', flexWrap: 'wrap'}}>
+        <div className={styles.header}>
             {/* A 240px basis, not auto: a long name would otherwise always push Save to a second line. */}
-            <div style={{minWidth: 0, flex: '1 1 240px'}}>
+            <div className={styles.nameColumn}>
                 {/* The open file's heading, which also names the editor region (WCAG 1.3.1). It wraps
                     rather than being cut: nothing showed the rest of a long name. */}
-                <div style={{display: 'flex', alignItems: 'baseline', gap: '10px', flexWrap: 'wrap', minWidth: 0}}>
-                    <div data-cy="selected-file-name" style={{minWidth: 0}}>
-                        <Typography id={titleId} component="h2" variant="heading" style={{margin: 0, ...WRAP_STYLE}}>
+                <div className={styles.nameRow}>
+                    <div data-cy="selected-file-name" className={styles.minWidthZero}>
+                        <Typography id={titleId} component="h2" variant="heading" className={styles.fileName}>
                             {selectedFile.name}
                         </Typography>
                     </div>
                     {/* Outside the heading, which stays the file name. Announced through the region
                         below, once, not at every keystroke. */}
                     {hasUnsaved && (
-                        <span data-cy="unsaved-indicator" style={UNSAVED_CHIP_STYLE}>{t('app.unsaved')}</span>
+                        <span data-cy="unsaved-indicator" className={styles.unsavedChip}>{t('app.unsaved')}</span>
                     )}
-                    <div data-cy="unsaved-status" role="status" style={VISUALLY_HIDDEN_STYLE}>{unsavedAnnouncement}</div>
+                    <div data-cy="unsaved-status" role="status" className={chromeStyles.visuallyHidden}>{unsavedAnnouncement}</div>
                 </div>
             </div>
 
             {/* The path wraps rather than being cut, on a row of its own across the whole header (after
                 Save in the visual order only), so that it rarely needs a second line. */}
-            <div style={{order: 2, flex: '1 1 100%', display: 'flex', alignItems: 'center', gap: '10px', flexWrap: 'wrap', minWidth: 0}}>
-                <div data-cy="selected-file-path" style={{flex: '0 1 auto', minWidth: 0}}>
-                    <Typography variant="caption" style={{color: CHROME_TOKENS.subtleTextColor, display: 'block', ...WRAP_STYLE}}>
+            <div className={styles.pathRow}>
+                <div data-cy="selected-file-path" className={styles.pathBox}>
+                    <Typography variant="caption" className={styles.path}>
                         {selectedFile.path}
                     </Typography>
                 </div>
@@ -172,20 +144,14 @@ export const SelectedFileHeader = ({
             </div>
 
             {/* What uses the file, under its path: after Save in the visual order only, like the path. */}
-            <div style={{order: 3, flex: '1 1 100%', minWidth: 0}}>
+            <div className={styles.usageRow}>
                 <BundleUsage fileName={selectedFile.name} isLoadingFile={isLoadingFile}/>
             </div>
 
-            <div style={{order: 1, display: 'flex', flexDirection: 'column', alignItems: 'flex-end', gap: '8px', flexShrink: 0}}>
+            <div className={styles.actionsColumn}>
                 <div
                     data-cy="header-actions-row"
-                    style={{
-                        display: 'flex',
-                        gap: '10px',
-                        alignItems: 'center',
-                        flexWrap: 'wrap',
-                        justifyContent: 'flex-end'
-                    }}
+                    className={styles.actionsRow}
                 >
                     {/* Named after its effect: "Cancel" is also the word that closes the dialogs. */}
                     <ActionButton
@@ -225,34 +191,34 @@ export const SelectedFileHeader = ({
 
                 {/* Visual: the editor pane's status region announces it. */}
                 {isSaving && (
-                    <Typography data-cy="save-in-progress" variant="caption" aria-hidden="true" style={{color: CHROME_TOKENS.subtleTextColor}}>
+                    <Typography data-cy="save-in-progress" variant="caption" aria-hidden="true" className={styles.saving}>
                         {t('app.saving')}
                     </Typography>
                 )}
 
-                <div data-cy="save-blocked-reason" style={BLOCKED_REASON_STYLE}>
+                <div data-cy="save-blocked-reason" className={styles.blockedReason}>
                     {/* Always mounted, so that the reason is announced when it appears; a div, as
                         Moonstone's Typography renders nothing while empty. Only the sentence is live:
                         the list changes at every keystroke. */}
                     <div id={blockedReasonId} role="status">
                         {showBlockedReason && (
-                            <Typography variant="caption" style={{color: 'inherit'}}>
+                            <Typography variant="caption" className={styles.inheritColor}>
                                 {t('editor.validation.saveBlocked', {count: validationErrors.length})}
                             </Typography>
                         )}
                     </div>
                     {showBlockedReason && listedErrors.length > 0 && (
-                        <ul data-cy="save-blocked-errors" style={{margin: '4px 0 0', padding: 0, listStyle: 'none'}}>
+                        <ul data-cy="save-blocked-errors" className={styles.errorList}>
                             {listedErrors.map(error => (
                                 <li key={`${error.line}:${error.message}`}>
-                                    <Typography variant="caption" style={{color: 'inherit'}}>
+                                    <Typography variant="caption" className={styles.inheritColor}>
                                         {t('editor.validation.errorAt', {line: error.line, message: error.message})}
                                     </Typography>
                                 </li>
                             ))}
                             {validationErrors.length > LISTED_ERRORS && (
                                 <li>
-                                    <Typography variant="caption" style={{color: 'inherit'}}>
+                                    <Typography variant="caption" className={styles.inheritColor}>
                                         {t('editor.validation.moreErrors', {count: validationErrors.length - LISTED_ERRORS})}
                                     </Typography>
                                 </li>

@@ -1,0 +1,118 @@
+.header {
+    display: flex;
+    justify-content: space-between;
+    align-items: flex-start;
+    min-height: 56px;
+    margin-bottom: 12px;
+    padding-bottom: 12px;
+    border-bottom: 1px solid var(--color-gray_light40);
+    column-gap: 16px;
+    row-gap: 6px;
+    flex-wrap: wrap;
+}
+
+/* A 240px basis, not auto: a long name would otherwise always push Save to a second line. */
+.nameColumn {
+    min-width: 0;
+    flex: 1 1 240px;
+}
+
+.nameRow {
+    display: flex;
+    align-items: baseline;
+    gap: 10px;
+    flex-wrap: wrap;
+    min-width: 0;
+}
+
+.minWidthZero {
+    min-width: 0;
+}
+
+.fileName {
+    margin: 0;
+    overflow-wrap: anywhere;
+    word-break: break-word;
+}
+
+/* warning_dark on warning_plain20 is 6.69:1 (WCAG 1.4.3); its border, 3:1 or more, keeps the chip's
+   shape in forced colours. */
+.unsavedChip {
+    display: inline-flex;
+    align-items: center;
+    padding: 2px 8px;
+    border-radius: 4px;
+    border: 1px solid var(--color-warning_dark);
+    background: var(--color-warning_plain20);
+    color: var(--color-warning_dark);
+    font-size: 0.75rem;
+    font-weight: bold;
+    line-height: 1.4;
+    white-space: nowrap;
+    flex-shrink: 0;
+}
+
+.pathRow {
+    order: 2;
+    flex: 1 1 100%;
+    display: flex;
+    align-items: center;
+    gap: 10px;
+    flex-wrap: wrap;
+    min-width: 0;
+}
+
+.pathBox {
+    flex: 0 1 auto;
+    min-width: 0;
+}
+
+.path {
+    color: color-mix(in srgb, var(--color-gray_dark) 80%, var(--color-white));
+    display: block;
+    overflow-wrap: anywhere;
+    word-break: break-word;
+}
+
+.usageRow {
+    order: 3;
+    flex: 1 1 100%;
+    min-width: 0;
+}
+
+.actionsColumn {
+    order: 1;
+    display: flex;
+    flex-direction: column;
+    align-items: flex-end;
+    gap: 8px;
+    flex-shrink: 0;
+}
+
+.actionsRow {
+    display: flex;
+    gap: 10px;
+    align-items: center;
+    flex-wrap: wrap;
+    justify-content: flex-end;
+}
+
+.saving {
+    color: color-mix(in srgb, var(--color-gray_dark) 80%, var(--color-white));
+}
+
+.blockedReason {
+    max-width: 420px;
+    color: var(--color-danger_dark);
+    text-align: right;
+}
+
+.inheritColor {
+    color: inherit;
+}
+
+.errorList {
+    margin: 4px 0 0;
+    padding: 0;
+    list-style: none;
+}

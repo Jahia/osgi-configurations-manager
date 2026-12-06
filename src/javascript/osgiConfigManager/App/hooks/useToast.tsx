@@ -1,10 +1,8 @@
 import React, { useState, useCallback, createContext, useContext, ReactNode, useRef, useEffect, useLayoutEffect } from 'react';
 import { Button, Close, Typography, Check } from '@jahia/moonstone';
 import { useTranslation } from 'react-i18next';
-import { SEVERITY_STYLES, VISUALLY_HIDDEN_STYLE as HIDDEN } from '../components/AppChrome';
-
-// AppChrome is JavaScript: its style object is typed as plain strings.
-const VISUALLY_HIDDEN_STYLE = HIDDEN as React.CSSProperties;
+import { SEVERITY_STYLES, chromeStyles } from '../components/AppChrome';
+import styles from './useToast.module.css';
 
 type ToastType = 'success' | 'warning' | 'error' | 'info';
 
@@ -67,35 +65,12 @@ const cornerStyle = (corner: Corner): React.CSSProperties => {
     };
 };
 
-const STACK_STYLE: React.CSSProperties = {
-    position: 'fixed',
-    zIndex: 10000,
-    display: 'flex',
-    gap: '8px',
-    maxWidth: `calc(100vw - ${2 * EDGE}px)`
-};
-
-const CARD_STYLE: React.CSSProperties = {
-    padding: '8px 4px 8px 12px',
-    borderRadius: '6px',
-    background: 'var(--color-white)',
-    boxShadow: '0 4px 12px rgba(0,0,0,0.15)',
-    // Transparent, so that forced colours, which drop the shadow, draw an edge.
-    border: '1px solid transparent',
-    display: 'flex',
-    alignItems: 'center',
-    gap: '8px',
-    minWidth: '280px',
-    maxWidth: '520px',
-    boxSizing: 'border-box'
-};
-
 const severityOf = (type: ToastType) => SEVERITY_STYLES[type] || SEVERITY_STYLES.info;
 
 const ToastIcon = ({ type }: { type: ToastType }) => {
     const Icon = severityOf(type).icon || Check;
     // Decorative: the message says which kind it is, in words, for screen readers.
-    return <Icon size="small" aria-hidden="true" focusable="false" style={{ color: severityOf(type).color, flexShrink: 0 }} />;
+    return <Icon size="small" aria-hidden="true" focusable="false" className={styles.icon} style={{ color: severityOf(type).color }} />;
 };
 
 const intersects = (a: DOMRect | { left: number; top: number; right: number; bottom: number }, b: { left: number; top: number; right: number; bottom: number }) => (
@@ -361,10 +336,10 @@ export const ToastProvider: React.FC<{ children: ReactNode }> = ({ children }) =
                     }
                 }}
             >
-                <div data-cy="toast-status-region" role="status" aria-live="polite" aria-atomic="false" style={VISUALLY_HIDDEN_STYLE}>
+                <div data-cy="toast-status-region" role="status" aria-live="polite" aria-atomic="false" className={chromeStyles.visuallyHidden}>
                     {announcementsOf(false)}
                 </div>
-                <div data-cy="toast-alert-region" role="alert" aria-live="assertive" aria-atomic="false" style={VISUALLY_HIDDEN_STYLE}>
+                <div data-cy="toast-alert-region" role="alert" aria-live="assertive" aria-atomic="false" className={chromeStyles.visuallyHidden}>
                     {announcementsOf(true)}
                 </div>
                 {hasToasts && (
@@ -374,7 +349,8 @@ export const ToastProvider: React.FC<{ children: ReactNode }> = ({ children }) =
                         data-corner={corner}
                         role="region"
                         aria-label={t('notification.region')}
-                        style={{ ...STACK_STYLE, ...cornerStyle(corner) }}
+                        className={styles.stack}
+                        style={cornerStyle(corner)}
                     >
                         {toasts.map(toast => (
                             <div
@@ -382,11 +358,12 @@ export const ToastProvider: React.FC<{ children: ReactNode }> = ({ children }) =
                                 data-cy="toast-card"
                                 data-toast-id={toast.id}
                                 data-type={toast.type}
-                                style={{ ...CARD_STYLE, borderLeft: `4px solid ${severityOf(toast.type).color}` }}
+                                className={styles.card}
+                                style={{ borderLeft: `4px solid ${severityOf(toast.type).color}` }}
                             >
                                 <ToastIcon type={toast.type}/>
-                                <Typography data-cy="toast-message" style={{ flex: 1 }}>
-                                    {prefixFor(toast.type) && <span style={VISUALLY_HIDDEN_STYLE}>{prefixFor(toast.type)} </span>}
+                                <Typography data-cy="toast-message" className={styles.message}>
+                                    {prefixFor(toast.type) && <span className={chromeStyles.visuallyHidden}>{prefixFor(toast.type)} </span>}
                                     {toast.message}
                                 </Typography>
                                 <Button
@@ -395,7 +372,7 @@ export const ToastProvider: React.FC<{ children: ReactNode }> = ({ children }) =
                                     size="small"
                                     icon={<Close />}
                                     aria-label={t('notification.dismiss')}
-                                    style={{ flexShrink: 0 }}
+                                    className={styles.dismiss}
                                     onClick={() => dismiss(toast.id)}
                                 />
                             </div>

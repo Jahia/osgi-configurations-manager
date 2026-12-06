@@ -2,113 +2,16 @@ import React from 'react';
 import {createPortal} from 'react-dom';
 import {Information, Report, Typography, Warning} from '@jahia/moonstone';
 import {useTranslation} from 'react-i18next';
+import chromeStyles from './AppChrome.module.css';
 
+// The values that a component still computes inline, beside the CSS modules.
 export const CHROME_TOKENS = {
-    panelPadding: '16px',
-    panelGap: '16px',
-    sectionGap: '10px',
-    // gray_dark at 60% was 3.82:1 on white (WCAG 1.4.3); at 80%, 7:1. A browser without color-mix
-    // drops the declaration and the text inherits the dark colour.
-    subtleTextColor: 'color-mix(in srgb, var(--color-gray_dark) 80%, var(--color-white))',
     strongTextColor: 'var(--color-dark)',
-    panelBorderColor: 'var(--color-gray_light40)',
-    subtleSurfaceColor: 'var(--color-gray_light_plain20)',
-    panelBackgroundColor: 'var(--color-white)',
-    tooltipBackgroundColor: 'var(--color-dark)',
-    tooltipTextColor: 'var(--color-light)',
     selectionColor: 'var(--color-accent_light_plain20)'
 };
 
-// Jahia's LayoutContent sizes itself to its content's max-content width, so a long file path
-// widened the whole page to ~1060px and pushed Save, Cancel and Delete off-screen below
-// ~1420px of window width (WCAG 1.4.10). contain: inline-size makes the module take the width
-// it is given instead, and wrapping stacks the file list above the editor when that is narrow.
-export const APP_LAYOUT_STYLE: React.CSSProperties = {
-    display: 'flex',
-    flexWrap: 'wrap',
-    height: '100%',
-    overflow: 'auto',
-    contain: 'inline-size',
-    padding: CHROME_TOKENS.panelPadding,
-    gap: CHROME_TOKENS.panelGap,
-    minWidth: 0
-};
-
-// The sidebar keeps its 350px when there is room; the editor's large grow factor gives it
-// all the remaining width, and the pair wraps once the editor would fall under 420px.
-export const SIDEBAR_PANE_FLEX: React.CSSProperties = {flex: '1 1 350px', minWidth: 0};
-export const EDITOR_PANE_FLEX: React.CSSProperties = {flex: '999 1 420px', minWidth: 0};
-
-export const PANEL_STYLE: React.CSSProperties = {
-    display: 'flex',
-    flexDirection: 'column',
-    padding: CHROME_TOKENS.panelPadding,
-    background: CHROME_TOKENS.panelBackgroundColor
-};
-
-export const PANEL_HEADER_STYLE: React.CSSProperties = {
-    display: 'flex',
-    justifyContent: 'space-between',
-    alignItems: 'center',
-    minHeight: '56px',
-    marginBottom: '12px',
-    paddingBottom: '12px',
-    borderBottom: `1px solid ${CHROME_TOKENS.panelBorderColor}`
-};
-
-export const PANEL_ACTIONS_STYLE: React.CSSProperties = {
-    display: 'flex',
-    gap: CHROME_TOKENS.sectionGap,
-    alignItems: 'center'
-};
-
-export const EMPTY_STATE_STYLE: React.CSSProperties = {
-    display: 'flex',
-    flex: 1,
-    alignItems: 'center',
-    justifyContent: 'center',
-    flexDirection: 'column',
-    gap: '20px',
-    color: CHROME_TOKENS.subtleTextColor
-};
-
-export const SEARCH_SECTION_STYLE: React.CSSProperties = {
-    backgroundColor: CHROME_TOKENS.subtleSurfaceColor,
-    padding: '10px',
-    borderRadius: '4px',
-    marginBottom: '10px',
-    display: 'flex',
-    flexDirection: 'column',
-    gap: '8px'
-};
-
-export const FLOATING_TOOLTIP_STYLE: React.CSSProperties = {
-    position: 'fixed',
-    padding: '4px 8px',
-    backgroundColor: CHROME_TOKENS.tooltipBackgroundColor,
-    color: CHROME_TOKENS.tooltipTextColor,
-    borderRadius: '4px',
-    zIndex: 1000000,
-    // Wraps rather than running off the screen at 320px (WCAG 1.4.10).
-    maxWidth: 'calc(100vw - 32px)',
-    overflowWrap: 'anywhere',
-    fontSize: '0.875rem',
-    boxShadow: '0 2px 5px var(--color-dark20)',
-    pointerEvents: 'none'
-};
-
-// Text that only assistive technologies read, for a state the screen shows by colour or icon.
-export const VISUALLY_HIDDEN_STYLE: React.CSSProperties = {
-    position: 'absolute',
-    width: '1px',
-    height: '1px',
-    padding: 0,
-    margin: '-1px',
-    overflow: 'hidden',
-    clip: 'rect(0, 0, 0, 0)',
-    whiteSpace: 'nowrap',
-    border: 0
-};
+// The static styles of the chrome, shared by the panels and the dialogs.
+export {default as chromeStyles} from './AppChrome.module.css';
 
 // A filled dot for an enabled file, a hollow ring for a disabled one, so that the two differ by
 // shape and not by colour only (WCAG 1.4.1). Both are drawn with a border, not a background, so
@@ -162,19 +65,8 @@ const BANNER_VARIANTS: Record<string, {background: string; border: string}> = {
 // Not a live region: the editor pane's status region announces loads that last (index.tsx). The
 // spinner is decorative, the label says it; it stops turning under prefers-reduced-motion.
 export const InlineLoader = ({label, dataCy}: {label?: string; dataCy?: string}) => (
-    <div data-cy={dataCy} style={{display: 'flex', alignItems: 'center', justifyContent: 'center', gap: CHROME_TOKENS.sectionGap, color: CHROME_TOKENS.subtleTextColor}}>
-        <div
-            aria-hidden="true"
-            className="osgi-spinner"
-            style={{
-                width: '18px',
-                height: '18px',
-                borderRadius: '50%',
-                border: '2px solid var(--color-gray_light60)',
-                borderTopColor: 'var(--color-accent)',
-                flexShrink: 0
-            }}
-        />
+    <div data-cy={dataCy} className={chromeStyles.inlineLoader}>
+        <div aria-hidden="true" className={`osgi-spinner ${chromeStyles.spinner}`}/>
         {label && <Typography variant="body">{label}</Typography>}
     </div>
 );
@@ -190,21 +82,13 @@ export const StatusBanner = ({tone = 'info', message, dataCy}: {tone?: Exclude<T
     return (
         <div
             data-cy={dataCy}
-            style={{
-                //marginBottom: '20px',
-                padding: '10px 12px',
-                background: variant.background,
-                border: `1px solid ${variant.border}`,
-                borderRadius: '4px',
-                display: 'flex',
-                alignItems: 'center',
-                gap: CHROME_TOKENS.sectionGap
-            }}
+            className={chromeStyles.banner}
+            style={{background: variant.background, border: `1px solid ${variant.border}`}}
         >
-            <Icon size="small" aria-hidden="true" focusable="false" style={{color: severity.color, flexShrink: 0}}/>
+            <Icon size="small" aria-hidden="true" focusable="false" className={chromeStyles.bannerIcon} style={{color: severity.color}}/>
             {/* The icon's meaning, for screen readers. */}
             <Typography>
-                <span style={VISUALLY_HIDDEN_STYLE}>{t(`banner.prefix.${tone}`)} </span>
+                <span className={chromeStyles.visuallyHidden}>{t(`banner.prefix.${tone}`)} </span>
                 {message}
             </Typography>
         </div>
@@ -228,8 +112,8 @@ export const OverflowPreviewText = ({
     showPreview = true,
     wrap = false,
     typographyProps = {},
-    textStyle = {},
-    wrapperStyle = {}
+    textStyle,
+    wrapperClassName
 }: {
     text: string;
     dataCy?: string;
@@ -237,7 +121,7 @@ export const OverflowPreviewText = ({
     wrap?: boolean;
     typographyProps?: Record<string, unknown>;
     textStyle?: React.CSSProperties;
-    wrapperStyle?: React.CSSProperties;
+    wrapperClassName?: string;
 }) => {
     const textRef = React.useRef<HTMLElement | null>(null);
     const wrapperRef = React.useRef<HTMLDivElement | null>(null);
@@ -308,8 +192,6 @@ export const OverflowPreviewText = ({
 
     React.useEffect(() => () => window.clearTimeout(hideTimerRef.current), []);
 
-    const wrapStyle = wrap ? {whiteSpace: 'normal', overflowWrap: 'anywhere', wordBreak: 'break-word'} : {overflow: 'hidden', textOverflow: 'ellipsis'};
-
     return (
         <div
             ref={wrapperRef}
@@ -321,16 +203,14 @@ export const OverflowPreviewText = ({
                 }
                 hidePreviewSoon();
             }}
-            style={{position: 'relative', minWidth: 0, ...wrapperStyle}}
+            className={wrapperClassName ? `${chromeStyles.overflowWrapper} ${wrapperClassName}` : chromeStyles.overflowWrapper}
         >
             <Typography
                 {...typographyProps}
                 isNowrap={!wrap}
                 ref={textRef}
-                style={{
-                    ...wrapStyle,
-                    ...textStyle
-                }}
+                className={wrap ? chromeStyles.textWrap : chromeStyles.textEllipsis}
+                style={textStyle}
             >
                 {text}
             </Typography>
@@ -338,13 +218,8 @@ export const OverflowPreviewText = ({
                 <div
                     data-cy="floating-text-preview"
                     aria-hidden="true"
-                    style={{
-                        ...FLOATING_TOOLTIP_STYLE,
-                        pointerEvents: 'auto',
-                        cursor: 'pointer',
-                        top: previewPosition.top,
-                        left: previewPosition.left
-                    }}
+                    className={`${chromeStyles.floatingTooltip} ${chromeStyles.floatingPreview}`}
+                    style={{top: previewPosition.top, left: previewPosition.left}}
                     onMouseEnter={cancelHide}
                     onMouseLeave={hidePreviewSoon}
                     // The preview lives under body: a press on it took the focus out of the list, and

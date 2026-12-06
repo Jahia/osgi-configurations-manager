@@ -45,13 +45,6 @@ describe('ModalDialog create configuration options', () => {
         fireEvent.click(radio);
         expect(radio.checked).toBe(true);
     });
-
-    it('does not draw a description with a translucent colour token', () => {
-        render(<ModalDialog config={{...config, onConfirm: vi.fn()}} onClose={vi.fn()}/>);
-        fireEvent.click(screen.getByRole('tab', {name: 'modal.create.tabs.configuration'}));
-
-        expect(screen.getByText('First template').style.color).toBe('var(--color-gray_dark)');
-    });
 });
 
 // The create dialog closed before the name was checked: an invalid extension or a server error

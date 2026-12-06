@@ -5,6 +5,7 @@ import { Button, Close, Input, Paper, Typography } from '@jahia/moonstone';
 import { useTranslation } from 'react-i18next';
 import type { TFunction } from 'i18next';
 import type { OsgiMetatypeProperty } from '../api/osgiService';
+import styles from './CfgMetatypePropertyDialog.module.css';
 import { buildPropertyDocumentation, findExactMetatypePropertyMatch, formatDefaultValue, getLocalizedTypeLabel, getPropertyLabel, matchesMetatypePropertyQuery } from '../utils/metatypeUtils';
 
 const renderDocumentation = (property: OsgiMetatypeProperty, t: TFunction) => {
@@ -13,14 +14,14 @@ const renderDocumentation = (property: OsgiMetatypeProperty, t: TFunction) => {
         .replace(/`/g, '');
 
     return (
-        <div style={{ display: 'flex', flexDirection: 'column', gap: '6px' }}>
-            <Typography variant="body" weight="bold" style={{ color: '#fff' }}>
+        <div className={styles.docRoot}>
+            <Typography variant="body" weight="bold" className={styles.docTitle}>
                 {getPropertyLabel(property)}
             </Typography>
-            <Typography variant="caption" style={{ color: '#d7e2e8', wordBreak: 'break-word' }}>
+            <Typography variant="caption" className={styles.docId}>
                 {property.id}
             </Typography>
-            <Typography variant="caption" style={{ whiteSpace: 'pre-wrap', color: '#f1f5f7' }}>
+            <Typography variant="caption" className={styles.docDescription}>
                 {description}
             </Typography>
         </div>
@@ -91,39 +92,18 @@ export const CfgMetatypePropertyDialog = ({
             aria-labelledby={titleId}
             aria-describedby={descriptionId}
             onClick={onClose}
-            style={{
-                position: 'fixed',
-                inset: 0,
-                backgroundColor: 'rgba(20, 25, 30, 0.55)',
-                display: 'flex',
-                alignItems: 'center',
-                justifyContent: 'center',
-                zIndex: 100000
-            }}
+            className={styles.overlay}
         >
             <Paper
                 onClick={event => event.stopPropagation()}
-                style={{
-                    width: '760px',
-                    maxWidth: 'calc(100vw - 40px)',
-                    maxHeight: 'calc(100vh - 60px)',
-                    display: 'flex',
-                    flexDirection: 'column',
-                    // auto, not hidden: at 400% zoom the custom-property section was cut off (1.4.10).
-                    overflow: 'auto',
-                    padding: 0
-                }}
+                className={styles.paper}
+                // Inline: Moonstone's .moonstone-paper_padding sets the padding of the Paper.
+                style={{padding: 0}}
             >
-                <div style={{
-                    padding: '20px 24px',
-                    borderBottom: '1px solid #ececec',
-                    display: 'flex',
-                    alignItems: 'center',
-                    justifyContent: 'space-between'
-                }}>
-                    <div style={{ display: 'flex', flexDirection: 'column', gap: '4px' }}>
-                        <Typography id={titleId} component="h2" variant="heading" weight="bold" style={{ margin: 0 }}>{t('editor.metatype.cfgPicker.title')}</Typography>
-                        <Typography id={descriptionId} variant="body" style={{ color: '#595959' }}>{t('editor.metatype.cfgPicker.description')}</Typography>
+                <div className={styles.header}>
+                    <div className={styles.titleGroup}>
+                        <Typography id={titleId} component="h2" variant="heading" weight="bold" className={styles.headingReset}>{t('editor.metatype.cfgPicker.title')}</Typography>
+                        <Typography id={descriptionId} variant="body" className={styles.description}>{t('editor.metatype.cfgPicker.description')}</Typography>
                     </div>
                     {/* A button: the clickable icon could not be reached by Tab nor named (WCAG 4.1.2). */}
                     <Button
@@ -136,7 +116,7 @@ export const CfgMetatypePropertyDialog = ({
                     />
                 </div>
 
-                <div style={{ padding: '20px 24px', display: 'flex', flexDirection: 'column', gap: '16px' }}>
+                <div className={styles.body}>
                     <Input
                         data-cy="cfg-metatype-property-search"
                         // data-autofocus, not autoFocus: see useDialogA11y (focus given back on close).
@@ -164,24 +144,13 @@ export const CfgMetatypePropertyDialog = ({
                     />
 
                     {/* The number of matches, announced as the list filters (WCAG 4.1.3). */}
-                    <div role="status" data-cy="cfg-metatype-property-count" style={{ fontSize: '12px', color: 'var(--color-gray_dark)' }}>
+                    <div role="status" data-cy="cfg-metatype-property-count" className={styles.count}>
                         {t('editor.metatype.cfgPicker.count', { count: filteredProperties.length })}
                     </div>
 
                     {/* A list, so its size and each option's position are said (WCAG 1.3.1); role="list"
                         as list-style none drops it in Safari. */}
-                    <ul role="list" style={{
-                        border: '1px solid #ececec',
-                        borderRadius: '6px',
-                        background: '#fafafa',
-                        overflow: 'auto',
-                        maxHeight: '360px',
-                        display: 'flex',
-                        flexDirection: 'column',
-                        listStyle: 'none',
-                        margin: 0,
-                        padding: 0
-                    }}>
+                    <ul role="list" className={styles.list}>
                         {filteredProperties.map(property => {
                             const defaultValue = formatDefaultValue(property);
                             return (
@@ -193,27 +162,12 @@ export const CfgMetatypePropertyDialog = ({
                                         onSelectMetatypeProperty(property);
                                         onClose();
                                     }}
-                                    style={{
-                                        padding: '12px 16px',
-                                        borderBottom: '1px solid #ececec',
-                                        cursor: 'pointer',
-                                        display: 'flex',
-                                        flexDirection: 'column',
-                                        gap: '4px',
-                                        // reset the button chrome so the row keeps its original look
-                                        background: 'none',
-                                        border: 'none',
-                                        borderRadius: 0,
-                                        width: '100%',
-                                        textAlign: 'left',
-                                        font: 'inherit',
-                                        color: 'inherit'
-                                    }}
+                                    className={styles.option}
                                 >
-                                    <Typography variant="body" weight="bold" style={{ wordBreak: 'break-word' }}>
+                                    <Typography variant="body" weight="bold" className={styles.optionId}>
                                         {property.id}
                                     </Typography>
-                                    <div style={{ display: 'flex', gap: '12px', flexWrap: 'wrap' }}>
+                                    <div className={styles.optionMeta}>
                                         {property.type && (
                                             <Typography variant="caption" color="textSecondary">
                                                 {t('editor.metatype.type')}: {getLocalizedTypeLabel(property.type, t)}
@@ -226,7 +180,7 @@ export const CfgMetatypePropertyDialog = ({
                                         )}
                                     </div>
                                     {property.description && (
-                                        <Typography variant="caption" style={{ color: '#555' }}>
+                                        <Typography variant="caption" className={styles.optionDescription}>
                                             {property.description}
                                         </Typography>
                                     )}
@@ -236,26 +190,20 @@ export const CfgMetatypePropertyDialog = ({
                         })}
                     </ul>
 
-                    <div style={{
-                        borderTop: '1px solid #ececec',
-                        paddingTop: '16px',
-                        display: 'flex',
-                        flexDirection: 'column',
-                        gap: '8px'
-                    }}>
-                        <Typography component="h3" variant="subheading" weight="bold" style={{margin: 0}}>{t('editor.metatype.cfgPicker.customTitle')}</Typography>
+                    <div className={styles.customSection}>
+                        <Typography component="h3" variant="subheading" weight="bold" className={styles.headingReset}>{t('editor.metatype.cfgPicker.customTitle')}</Typography>
                         {/* Mounted before the message, so it is announced; tied to the field above. */}
                         <div role="status">
                             {trimmedQuery && customAlreadyExists && (
-                                <Typography id={existsId} variant="caption" style={{ color: 'var(--color-danger_dark)' }}>
+                                <Typography id={existsId} variant="caption" className={styles.customExists}>
                                     {t('editor.metatype.cfgPicker.customAlreadyExists')}
                                 </Typography>
                             )}
                         </div>
                         {trimmedQuery && (
-                            <div style={{ display: 'flex', flexDirection: 'column', gap: '6px' }}>
+                            <div className={styles.customActions}>
                                 {!customAlreadyExists && knownMetatypeProperty && (
-                                    <Typography variant="caption" style={{ color: '#0077b6' }}>
+                                    <Typography variant="caption" className={styles.knownProperty}>
                                         {t('editor.metatype.cfgPicker.knownProperty')}
                                     </Typography>
                                 )}
@@ -280,12 +228,7 @@ export const CfgMetatypePropertyDialog = ({
                     </div>
                 </div>
 
-                <div style={{
-                    padding: '16px 24px',
-                    borderTop: '1px solid #ececec',
-                    display: 'flex',
-                    justifyContent: 'flex-end'
-                }}>
+                <div className={styles.footer}>
                     <Button label={t('modal.cancel')} variant="ghost" onClick={onClose} />
                 </div>
             </Paper>

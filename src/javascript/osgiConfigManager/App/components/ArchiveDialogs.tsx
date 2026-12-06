@@ -11,31 +11,13 @@ import {
     Typography
 } from '@jahia/moonstone';
 import {useTranslation} from 'react-i18next';
-import {CHROME_TOKENS, VISUALLY_HIDDEN_STYLE} from './AppChrome';
+import {chromeStyles} from './AppChrome';
+import styles from './ArchiveDialogs.module.css';
 import type {TFunction} from 'i18next';
 import {MIN_ARCHIVE_PASSWORD_LENGTH} from '../utils/archiveFile';
 import type {OsgiArchiveBundleComparison, OsgiArchiveFilePreview, OsgiArchiveImportResult, OsgiArchivePreview, OsgiArchiveRefusal} from '../api/osgiService';
 import type {ArchiveToImport, ExportableFile} from '../hooks/useArchiveActions';
 
-const STACK_STYLE: React.CSSProperties = {display: 'flex', flexDirection: 'column', gap: '16px', minWidth: 0};
-const FIELD_STYLE: React.CSSProperties = {display: 'flex', flexDirection: 'column', gap: '4px', minWidth: 0};
-const ROW_STYLE: React.CSSProperties = {display: 'flex', alignItems: 'center', gap: '8px', flexWrap: 'wrap'};
-const ERROR_STYLE: React.CSSProperties = {color: 'var(--color-danger_dark)'};
-const HINT_STYLE: React.CSSProperties = {color: CHROME_TOKENS.subtleTextColor};
-const PLAIN_LIST_STYLE: React.CSSProperties = {listStyle: 'none', margin: 0, padding: 0};
-// A focusable region: a list longer than its box scrolls with the keyboard too (WCAG 2.1.1).
-const SCROLL_LIST_STYLE: React.CSSProperties = {
-    ...PLAIN_LIST_STYLE,
-    maxHeight: '40vh',
-    overflowY: 'auto',
-    border: `1px solid ${CHROME_TOKENS.panelBorderColor}`,
-    borderRadius: '4px',
-    padding: '4px 8px'
-};
-const CHECK_ROW_STYLE: React.CSSProperties = {display: 'flex', alignItems: 'flex-start', gap: '8px', padding: '6px 0', minHeight: '24px'};
-const WRAP_STYLE: React.CSSProperties = {overflowWrap: 'anywhere', wordBreak: 'break-word'};
-const DETAILS_STYLE: React.CSSProperties = {margin: '4px 0 0', paddingLeft: '20px', color: CHROME_TOKENS.subtleTextColor};
-const CLOSE_BUTTON_STYLE: React.CSSProperties = {position: 'absolute', top: 'var(--spacing-medium)', right: 'var(--spacing-medium)', zIndex: 1};
 const COUNT_DELAY_MS = 400;
 
 /**
@@ -95,7 +77,7 @@ const useSettledText = (text: string, isActive: boolean) => {
 /** A visible progress line, also announced: the button keeps its name while it works. */
 const BusyStatus = ({text}: {text?: string}) => (
     <div role="status">
-        {text ? <Typography variant="caption" style={HINT_STYLE}>{text}</Typography> : null}
+        {text ? <Typography variant="caption" className={styles.hint}>{text}</Typography> : null}
     </div>
 );
 
@@ -126,13 +108,13 @@ const DialogFrame = ({dataCy, titleId, describedBy, title, children, footer, onC
             }}
         >
             <>
-                <div style={{position: 'relative'}}>
+                <div className={styles.headerWrapper}>
                     <ModalHeader title={<span id={titleId}>{title}</span>}/>
                 </div>
                 <ModalBody>{children}</ModalBody>
                 <ModalFooter>{footer}</ModalFooter>
                 {/* Last in the DOM, drawn top right: the dialog's first control is its content. */}
-                <div style={CLOSE_BUTTON_STYLE} data-cy={`${dataCy}-close`}>
+                <div className={styles.closeButton} data-cy={`${dataCy}-close`}>
                     <Button aria-label={t('modal.close')} icon={<Close/>} size="small" variant="ghost" onClick={onClose}/>
                 </div>
             </>
@@ -141,7 +123,7 @@ const DialogFrame = ({dataCy, titleId, describedBy, title, children, footer, onC
 };
 
 const FieldError = ({id, children}: {id?: string; children: React.ReactNode}) => (
-    <Typography id={id} variant="caption" style={ERROR_STYLE}>
+    <Typography id={id} variant="caption" className={styles.error}>
         <span aria-hidden="true">⚠ </span>{children}
     </Typography>
 );
@@ -287,10 +269,10 @@ export const ExportArchiveDialog = ({isOpen, files, onClose, onExport}: ExportAr
             footer={footer}
             onClose={onClose}
         >
-            <div style={STACK_STYLE}>
+            <div className={styles.stack}>
                 <Typography id={introId} variant="body">{t('archive.export.intro')}</Typography>
 
-                <div style={FIELD_STYLE}>
+                <div className={styles.field}>
                     <label htmlFor={filterId}><Typography variant="body" weight="bold" component="span">{t('archive.export.filterLabel')}</Typography></label>
                     <Input
                         data-cy="archive-export-filter"
@@ -304,10 +286,10 @@ export const ExportArchiveDialog = ({isOpen, files, onClose, onExport}: ExportAr
                     />
                 </div>
 
-                <div style={FIELD_STYLE}>
-                    <div style={{...ROW_STYLE, justifyContent: 'space-between'}}>
+                <div className={styles.field}>
+                    <div className={styles.rowSpread}>
                         <Typography id={listLabelId} variant="body" weight="bold">{t('archive.export.listLabel')}</Typography>
-                        <div style={ROW_STYLE}>
+                        <div className={styles.row}>
                             <Button
                                 data-cy="archive-export-select-shown"
                                 label={t('archive.export.selectShown')}
@@ -338,39 +320,38 @@ export const ExportArchiveDialog = ({isOpen, files, onClose, onExport}: ExportAr
                         aria-labelledby={listLabelId}
                         aria-describedby={errors.selection ? selectionErrorId : undefined}
                         // Focusable so that a long list scrolls with the keyboard.
-                        className="osgi-scroll-region"
+                        className={`osgi-scroll-region ${styles.scrollList}`}
                         tabIndex={0}
-                        style={SCROLL_LIST_STYLE}
                     >
                         {shown.length === 0 && (
-                            <li style={CHECK_ROW_STYLE}><Typography variant="body">{t('archive.export.noMatch')}</Typography></li>
+                            <li className={styles.checkRow}><Typography variant="body">{t('archive.export.noMatch')}</Typography></li>
                         )}
                         {shown.map(file => {
                             const id = `${listLabelId}-${encodeURIComponent(file.name)}`;
                             return (
-                                <li key={file.name} style={CHECK_ROW_STYLE}>
+                                <li key={file.name} className={styles.checkRow}>
                                     <Checkbox
                                         id={id}
                                         data-cy={`archive-export-file-${encodeURIComponent(file.name)}`}
                                         checked={selected.has(file.name)}
                                         onChange={() => toggle(file.name)}
                                     />
-                                    <label htmlFor={id} style={WRAP_STYLE}>
+                                    <label htmlFor={id} className={styles.wrap}>
                                         <Typography variant="body" component="span">{file.name}</Typography>
-                                        {!file.enabled && <Typography variant="caption" component="span" style={HINT_STYLE}> {t('archive.export.disabledFile')}</Typography>}
+                                        {!file.enabled && <Typography variant="caption" component="span" className={styles.hint}> {t('archive.export.disabledFile')}</Typography>}
                                     </label>
                                 </li>
                             );
                         })}
                     </ul>
                     <Typography data-cy="archive-export-count" variant="caption" aria-hidden="true">{countText}</Typography>
-                    <div role="status" style={VISUALLY_HIDDEN_STYLE}>{settledCount}</div>
+                    <div role="status" className={chromeStyles.visuallyHidden}>{settledCount}</div>
                     {errors.selection && <FieldError id={selectionErrorId}>{errors.selection}</FieldError>}
                 </div>
 
-                <div style={FIELD_STYLE}>
+                <div className={styles.field}>
                     <label htmlFor={passwordId}><Typography variant="body" weight="bold" component="span">{`${t('archive.password.label')} ${t('archive.required')}`}</Typography></label>
-                    <Typography id={passwordHintId} variant="caption" style={HINT_STYLE}>
+                    <Typography id={passwordHintId} variant="caption" className={styles.hint}>
                         {t('archive.password.hint', {count: MIN_ARCHIVE_PASSWORD_LENGTH})}
                     </Typography>
                     <Input
@@ -397,7 +378,7 @@ export const ExportArchiveDialog = ({isOpen, files, onClose, onExport}: ExportAr
                     {errors.password && <FieldError id={passwordErrorId}>{errors.password}</FieldError>}
                 </div>
 
-                <div style={FIELD_STYLE}>
+                <div className={styles.field}>
                     <label htmlFor={confirmId}><Typography variant="body" weight="bold" component="span">{`${t('archive.password.confirmLabel')} ${t('archive.required')}`}</Typography></label>
                     <Input
                         data-cy="archive-export-password-confirm"
@@ -623,11 +604,11 @@ export const ImportArchiveDialog = ({archive, onClose, onPreview, onImport}: Imp
     let footer;
     if (step === 'password') {
         body = (
-            <div style={STACK_STYLE}>
-                <Typography id={introId} variant="body" style={WRAP_STYLE}>
+            <div className={styles.stack}>
+                <Typography id={introId} variant="body" className={styles.wrap}>
                     {t('archive.import.intro', {fileName: archive.fileName, interpolation: {escapeValue: false}})}
                 </Typography>
-                <div style={FIELD_STYLE}>
+                <div className={styles.field}>
                     <label htmlFor={passwordId}><Typography variant="body" weight="bold" component="span">{`${t('archive.password.label')} ${t('archive.required')}`}</Typography></label>
                     <Input
                         data-cy="archive-import-password"
@@ -685,15 +666,15 @@ export const ImportArchiveDialog = ({archive, onClose, onPreview, onImport}: Imp
         const jahia = preview.jahia || {};
         const jahiaKey = COMPARISON_KEYS[jahia.comparison];
         body = (
-            <div style={STACK_STYLE}>
-                <div id={introId} ref={summaryRef} tabIndex={-1} data-cy="archive-import-summary" style={{...STACK_STYLE, gap: '8px', padding: '4px'}}>
-                    <ul role="list" style={{...PLAIN_LIST_STYLE, display: 'flex', flexWrap: 'wrap', gap: '4px 16px'}}>
+            <div className={styles.stack}>
+                <div id={introId} ref={summaryRef} tabIndex={-1} data-cy="archive-import-summary" className={styles.summary}>
+                    <ul role="list" className={styles.summaryList}>
                         <li><Typography variant="body" weight="bold" component="span">{t('archive.preview.summaryFiles', {count: files.length})}</Typography></li>
                         <li><Typography variant="body" component="span">{t('archive.preview.summaryNew', {count: creating})}</Typography></li>
                         <li><Typography variant="body" component="span">{t('archive.preview.summaryOverwrite', {count: replacing})}</Typography></li>
                         <li><Typography variant="body" component="span">{t('archive.preview.summaryRefused', {count: refused})}</Typography></li>
                     </ul>
-                    <Typography variant="body" style={WRAP_STYLE}>
+                    <Typography variant="body" className={styles.wrap}>
                         {jahiaKey
                             ? `${t('archive.preview.jahia')} ${t(jahiaKey, {
                                 archiveVersion: jahia.archiveVersion,
@@ -702,12 +683,12 @@ export const ImportArchiveDialog = ({archive, onClose, onPreview, onImport}: Imp
                             })}`
                             : t('archive.preview.jahiaUnknown')}
                     </Typography>
-                    <Typography variant="caption" style={HINT_STYLE}>{t('archive.preview.informational')}</Typography>
+                    <Typography variant="caption" className={styles.hint}>{t('archive.preview.informational')}</Typography>
                 </div>
-                <div style={FIELD_STYLE}>
-                    <div style={{...ROW_STYLE, justifyContent: 'space-between'}}>
+                <div className={styles.field}>
+                    <div className={styles.rowSpread}>
                         <Typography id={listLabelId} variant="body" weight="bold">{t('archive.import.listLabel')}</Typography>
-                        <div style={ROW_STYLE}>
+                        <div className={styles.row}>
                             <Button
                                 data-cy="archive-import-select-all"
                                 label={t('archive.import.selectAll')}
@@ -732,16 +713,15 @@ export const ImportArchiveDialog = ({archive, onClose, onPreview, onImport}: Imp
                         role="list"
                         aria-labelledby={listLabelId}
                         aria-describedby={selectionError ? selectionErrorId : undefined}
-                        className="osgi-scroll-region"
+                        className={`osgi-scroll-region ${styles.scrollList}`}
                         tabIndex={0}
-                        style={SCROLL_LIST_STYLE}
                     >
                         {files.map(file => {
                             const id = `${listLabelId}-${encodeURIComponent(file.name)}`;
                             const notesId = `${id}-notes`;
                             const notes = file.allowed ? filePreviewNotes(file, t) : [];
                             return (
-                                <li key={file.name} data-cy={`archive-import-file-${encodeURIComponent(file.name)}`} style={{...CHECK_ROW_STYLE, borderBottom: `1px solid ${CHROME_TOKENS.panelBorderColor}`}}>
+                                <li key={file.name} data-cy={`archive-import-file-${encodeURIComponent(file.name)}`} className={styles.checkRowBordered}>
                                     {file.allowed ? (
                                         <Checkbox
                                             id={id}
@@ -749,14 +729,14 @@ export const ImportArchiveDialog = ({archive, onClose, onPreview, onImport}: Imp
                                             aria-describedby={notesId}
                                             onChange={() => toggle(file.name)}
                                         />
-                                    ) : <span aria-hidden="true" style={{width: '16px', flexShrink: 0}}/>}
-                                    <div style={{minWidth: 0, flex: 1}}>
+                                    ) : <span aria-hidden="true" className={styles.checkboxSpacer}/>}
+                                    <div className={styles.fileText}>
                                         {file.allowed ? (
-                                            <label htmlFor={id} style={WRAP_STYLE}>
+                                            <label htmlFor={id} className={styles.wrap}>
                                                 <Typography variant="body" weight="bold" component="span">{file.name}</Typography>
                                             </label>
                                         ) : (
-                                            <Typography variant="body" weight="bold" component="span" style={WRAP_STYLE}>{file.name}</Typography>
+                                            <Typography variant="body" weight="bold" component="span" className={styles.wrap}>{file.name}</Typography>
                                         )}
                                         <div id={notesId}>
                                             {/* An overwrite says what is lost, in bold with a sign, not colour alone (WCAG 3.3.4). */}
@@ -764,7 +744,7 @@ export const ImportArchiveDialog = ({archive, onClose, onPreview, onImport}: Imp
                                                 variant="caption"
                                                 component="p"
                                                 weight={file.allowed && file.action === 'OVERWRITE' ? 'bold' : 'default'}
-                                                style={{margin: '2px 0 0', ...(file.allowed ? {} : ERROR_STYLE)}}
+                                                className={file.allowed ? styles.note : `${styles.note} ${styles.error}`}
                                             >
                                                 {file.allowed && file.action === 'OVERWRITE' && <span aria-hidden="true">⚠ </span>}
                                                 {file.allowed
@@ -772,9 +752,9 @@ export const ImportArchiveDialog = ({archive, onClose, onPreview, onImport}: Imp
                                                     : t((file.refusal && REFUSAL_KEYS[file.refusal]) || REFUSAL_KEYS.NOT_PERMITTED)}
                                             </Typography>
                                             {notes.length > 0 && (
-                                                <ul style={DETAILS_STYLE}>
+                                                <ul className={styles.details}>
                                                     {notes.map(note => (
-                                                        <li key={note}><Typography variant="caption" component="span" style={WRAP_STYLE}>{note}</Typography></li>
+                                                        <li key={note}><Typography variant="caption" component="span" className={styles.wrap}>{note}</Typography></li>
                                                     ))}
                                                 </ul>
                                             )}
@@ -814,22 +794,22 @@ export const ImportArchiveDialog = ({archive, onClose, onPreview, onImport}: Imp
         // What the review said to do after the import, said again where it is done (no memory needed).
         const toEncrypt = (preview?.files || []).filter(file => imported.includes(file.name) && file.clearSecrets?.length);
         body = (
-            <div style={STACK_STYLE}>
-                <div id={introId} ref={summaryRef} tabIndex={-1} data-cy="archive-import-result" style={{padding: '4px'}}>
+            <div className={styles.stack}>
+                <div id={introId} ref={summaryRef} tabIndex={-1} data-cy="archive-import-result" className={styles.result}>
                     <Typography variant="body" weight="bold">
                         {t('archive.import.resultSummary', {count: imported.length})}
                     </Typography>
                     {failed.length > 0 && (
-                        <Typography variant="body" style={ERROR_STYLE}>
+                        <Typography variant="body" className={styles.error}>
                             <span aria-hidden="true">⚠ </span>{t('archive.import.resultFailed', {count: failed.length})}
                         </Typography>
                     )}
                 </div>
                 {failed.length > 0 && (
-                    <ul data-cy="archive-import-failures" style={{margin: 0, paddingLeft: '20px'}}>
+                    <ul data-cy="archive-import-failures" className={styles.bulletList}>
                         {failed.map(failure => (
                             <li key={failure.name}>
-                                <Typography variant="body" component="span" style={WRAP_STYLE}>{`${failure.name}: ${failure.error}`}</Typography>
+                                <Typography variant="body" component="span" className={styles.wrap}>{`${failure.name}: ${failure.error}`}</Typography>
                             </li>
                         ))}
                     </ul>
@@ -837,19 +817,19 @@ export const ImportArchiveDialog = ({archive, onClose, onPreview, onImport}: Imp
                 {toEncrypt.length > 0 && (
                     <div data-cy="archive-import-to-encrypt">
                         <Typography variant="body" weight="bold">{t('archive.import.toEncrypt')}</Typography>
-                        <ul style={{margin: 0, paddingLeft: '20px'}}>
+                        <ul className={styles.bulletList}>
                             {toEncrypt.map(file => (
                                 <li key={file.name}>
-                                    <Typography variant="body" component="span" style={WRAP_STYLE}>{`${file.name}: ${file.clearSecrets.join(', ')}`}</Typography>
+                                    <Typography variant="body" component="span" className={styles.wrap}>{`${file.name}: ${file.clearSecrets.join(', ')}`}</Typography>
                                 </li>
                             ))}
                         </ul>
                     </div>
                 )}
                 {imported.length > 0 && (
-                    <ul data-cy="archive-import-imported" style={{margin: 0, paddingLeft: '20px'}}>
+                    <ul data-cy="archive-import-imported" className={styles.bulletList}>
                         {imported.map(name => (
-                            <li key={name}><Typography variant="body" component="span" style={WRAP_STYLE}>{name}</Typography></li>
+                            <li key={name}><Typography variant="body" component="span" className={styles.wrap}>{name}</Typography></li>
                         ))}
                     </ul>
                 )}

@@ -12,33 +12,9 @@ import {
     Check
 } from '@jahia/moonstone';
 import {useTranslation} from 'react-i18next';
-import {CHROME_TOKENS, PANEL_ACTIONS_STYLE} from './AppChrome';
 import {ActionButton} from './ActionButton';
 import type {OsgiFile} from '../hooks/osgiTypes';
-
-const BUTTON_ICON_STYLE: React.CSSProperties = {width: '16px', height: '16px'};
-
-const TOOLBAR_STYLE: React.CSSProperties = {
-    display: 'flex',
-    justifyContent: 'space-between',
-    alignItems: 'center',
-    gap: '16px',
-    flexWrap: 'wrap',
-    padding: '8px 0 12px',
-    //marginBottom: '12px',
-    borderBottom: `1px solid ${CHROME_TOKENS.panelBorderColor}`
-};
-
-const TOOLBAR_GROUP_STYLE: React.CSSProperties = {
-    ...PANEL_ACTIONS_STYLE,
-    gap: '8px',
-    flexWrap: 'wrap'
-};
-
-const MODE_SELECTOR_STYLE: React.CSSProperties = {
-    display: 'flex',
-    gap: '4px'
-};
+import styles from './SelectedFileToolbar.module.css';
 
 export const SelectedFileToolbar = ({
     selectedFile,
@@ -67,8 +43,8 @@ export const SelectedFileToolbar = ({
     const isCfgFile = configFileKind(selectedFile.name) === 'cfg';
     const isEnabled = selectedFile.enabled !== false && !isDisabledFile(selectedFile.name);
     const modeOptions = [
-        {label: t('editor.button.modeVisual'), value: 'visual' as const, tooltip: t('tooltip.modeVisual'), icon: <ViewList style={BUTTON_ICON_STYLE} />},
-        {label: t('editor.button.modeRaw'), value: 'raw' as const, tooltip: t('tooltip.modeRaw'), icon: <Code style={BUTTON_ICON_STYLE} />}
+        {label: t('editor.button.modeVisual'), value: 'visual' as const, tooltip: t('tooltip.modeVisual'), icon: <ViewList className={styles.buttonIcon} />},
+        {label: t('editor.button.modeRaw'), value: 'raw' as const, tooltip: t('tooltip.modeRaw'), icon: <Code className={styles.buttonIcon} />}
     ];
     const currentMode = isRawMode ? 'raw' : 'visual';
     // Why Mark as Default is unavailable, as its tooltip and its description: the disabled
@@ -78,13 +54,13 @@ export const SelectedFileToolbar = ({
         : t('tooltip.markAsDefaultModule');
 
     return (
-        <div data-cy="selected-file-toolbar" style={TOOLBAR_STYLE}>
-            <div style={TOOLBAR_GROUP_STYLE}>
+        <div data-cy="selected-file-toolbar" className={styles.toolbar}>
+            <div className={styles.toolbarGroup}>
                 <ActionButton
                     dataCy="toggle-file-switch"
                     tooltip={t('tooltip.toggleFile')}
                     label={isEnabled ? t('modal.disableFile.confirm') : t('app.enable')}
-                    icon={isEnabled ? <Not style={BUTTON_ICON_STYLE} /> : <Check style={BUTTON_ICON_STYLE} />}
+                    icon={isEnabled ? <Not className={styles.buttonIcon} /> : <Check className={styles.buttonIcon} />}
                     onClick={() => onToggleFile(selectedFile)}
                 />
                 <ActionButton
@@ -92,7 +68,7 @@ export const SelectedFileToolbar = ({
                     tooltip={canMarkAsDefault ? t('tooltip.markAsDefault') : markAsDefaultReason}
                     describeTooltip={!canMarkAsDefault}
                     label={t('app.markAsDefault')}
-                    icon={<Module style={BUTTON_ICON_STYLE} />}
+                    icon={<Module className={styles.buttonIcon} />}
                     aria-disabled={!canMarkAsDefault || undefined}
                     // Guarded here: the handler would otherwise ask to discard unsaved changes first.
                     onClick={() => {
@@ -105,7 +81,7 @@ export const SelectedFileToolbar = ({
                     dataCy="download-file-button"
                     tooltip={t('tooltip.downloadFile')}
                     label={t('app.download')}
-                    icon={<CloudDownload style={BUTTON_ICON_STYLE} />}
+                    icon={<CloudDownload className={styles.buttonIcon} />}
                     onClick={() => onDownloadFile(selectedFile)}
                 />
                 <ActionButton
@@ -113,7 +89,7 @@ export const SelectedFileToolbar = ({
                     tooltip={t('tooltip.deleteFile')}
                     label={t('app.delete')}
                     color="danger"
-                    icon={<Delete style={BUTTON_ICON_STYLE} />}
+                    icon={<Delete className={styles.buttonIcon} />}
                     variant="default"
                     onClick={() => onDeleteFile(selectedFile)}
                 />
@@ -129,7 +105,7 @@ export const SelectedFileToolbar = ({
                     data-loading={isLoadingFile ? 'true' : 'false'}
                     role="group"
                     aria-label={t('editor.modeLabel')}
-                    style={MODE_SELECTOR_STYLE}
+                    className={styles.modeSelector}
                 >
                     {modeOptions.map(option => (
                         <WithTooltip key={option.value} label={option.tooltip}>
