@@ -51,3 +51,6 @@ release.properties
 
 # Vite federation temporary files
 .__*
+
+# gql.tada writes it from schema.graphql: yarn build or the TypeScript plugin
+src/javascript/graphql-env.d.ts

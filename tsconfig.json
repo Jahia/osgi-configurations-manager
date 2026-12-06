@@ -33,7 +33,14 @@
         "paths": {
             "@jahia/ui-extender": ["./node_modules/@jahia/ui-extender/dist/index.d.ts"],
             "monaco-editor": ["./node_modules/monaco-editor/esm/vs/index.d.ts"]
-        }
+        },
+        "plugins": [
+            {
+                "name": "gql.tada/ts-plugin",
+                "schema": "./schema.graphql",
+                "tadaOutputLocation": "./src/javascript/graphql-env.d.ts"
+            }
+        ]
     },
     // With allowJs and no "include", every .js under the project joins the program tsc
     // type-checks, including the previous build's output. Since Monaco 0.56 that output holds

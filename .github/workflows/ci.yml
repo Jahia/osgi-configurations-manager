@@ -43,6 +43,25 @@ jobs:
       - name: Install frontend dependencies
         run: yarn install --frozen-lockfile
 
+      # tsc types an unknown field as unknown and fails only where the code reads it: this refuses
+      # each graphql() document that schema.graphql does not validate. `yarn typecheck` runs tsc.
+      - name: GraphQL operations
+        run: yarn gql:check
+
+      # The tsc error count is a trend, not a gate: type errors never fail the job, and the step
+      # writes their count to the job summary. It fails only when tsc did not run.
+      - name: Type check (trend)
+        run: |
+          status=0
+          yarn --silent typecheck > tsc.log 2>&1 || status=$?
+          count=$(grep -c 'error TS' tsc.log || true)
+          if [ "$status" -ne 0 ] && [ "$count" -eq 0 ]; then
+            echo "tsc did not run (exit $status)" | tee -a "$GITHUB_STEP_SUMMARY"
+            tail -n 20 tsc.log
+            exit 1
+          fi
+          echo "tsc: ${count} errors" | tee -a "$GITHUB_STEP_SUMMARY"
+
       - name: Unit tests
         run: yarn test
 
