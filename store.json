@@ -12,6 +12,12 @@
     "jcontent",
     "graphql-dxm-provider"
   ],
+  "tabs": [
+    {"title": "Installation", "file": "store/installation.md"},
+    {"title": "Details", "file": "store/details.md"},
+    {"title": "Security", "file": "store/security.md"},
+    {"title": "API", "file": "store/api.md"}
+  ],
   "versions": [
     {
       "version": "1.3.1",
