@@ -1,4 +1,22 @@
-import { arrayBufferToBase64, isArchiveFile, isExportable } from './archiveFile';
+import { arrayBufferToBase64, isArchiveFile, isExportable, readFileAsBase64 } from './archiveFile';
+
+// jsdom has no Blob#arrayBuffer, which readFileAsBase64 reads the file with: read it through
+// jsdom's FileReader, as the browser's own method would return it.
+beforeAll(() => {
+    if (!Blob.prototype.arrayBuffer) {
+        Object.defineProperty(Blob.prototype, 'arrayBuffer', {
+            configurable: true,
+            value(this: Blob) {
+                return new Promise<ArrayBuffer>((resolve, reject) => {
+                    const reader = new FileReader();
+                    reader.onload = () => resolve(reader.result as ArrayBuffer);
+                    reader.onerror = () => reject(reader.error);
+                    reader.readAsArrayBuffer(this);
+                });
+            }
+        });
+    }
+});
 
 describe('archiveFile', () => {
     it('recognises an export archive by its extension, in any case', () => {
@@ -21,5 +39,11 @@ describe('archiveFile', () => {
         const encoded = arrayBufferToBase64(bytes.buffer);
         const decoded = Uint8Array.from(window.atob(encoded), c => c.charCodeAt(0));
         expect(decoded).toEqual(bytes);
+    });
+
+    it('reads a picked file as base64, every byte value included', async () => {
+        const bytes = new Uint8Array(256).map((_, i) => i);
+        const file = new File([bytes], 'export.ocmx', { type: 'application/octet-stream' });
+        expect(await readFileAsBase64(file)).toBe(Buffer.from(bytes).toString('base64'));
     });
 });

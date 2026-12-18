@@ -1,4 +1,5 @@
 import React, {useEffect, useId, useState} from 'react';
+import PropTypes from 'prop-types';
 import {
     Save,
     Typography
@@ -55,23 +56,23 @@ const useUnsavedAnnouncement = (hasUnsaved, fileName, message) => {
 
     useEffect(() => {
         if (!hasUnsaved) {
-            const reset = window.setTimeout(() => {
+            const reset = globalThis.setTimeout(() => {
                 announcedRef.current = false;
             }, UNSAVED_RESET_DELAY_MS);
-            return () => window.clearTimeout(reset);
+            return () => globalThis.clearTimeout(reset);
         }
         if (announcedRef.current) {
             return undefined;
         }
         let clear;
-        const timer = window.setTimeout(() => {
+        const timer = globalThis.setTimeout(() => {
             announcedRef.current = true;
             setAnnouncement(messageRef.current);
-            clear = window.setTimeout(() => setAnnouncement(''), UNSAVED_MESSAGE_LIFETIME_MS);
+            clear = globalThis.setTimeout(() => setAnnouncement(''), UNSAVED_MESSAGE_LIFETIME_MS);
         }, UNSAVED_ANNOUNCE_DELAY_MS);
         return () => {
-            window.clearTimeout(timer);
-            window.clearTimeout(clear);
+            globalThis.clearTimeout(timer);
+            globalThis.clearTimeout(clear);
         };
     }, [hasUnsaved]);
 
@@ -115,8 +116,8 @@ export const SelectedFileHeader = ({
             setShowBlockedReason(false);
             return undefined;
         }
-        const timer = window.setTimeout(() => setShowBlockedReason(true), BLOCKED_REASON_DELAY_MS);
-        return () => window.clearTimeout(timer);
+        const timer = globalThis.setTimeout(() => setShowBlockedReason(true), BLOCKED_REASON_DELAY_MS);
+        return () => globalThis.clearTimeout(timer);
     }, [isBlockedByErrors]);
 
     const listedErrors = validationErrors.slice(0, LISTED_ERRORS);
@@ -139,7 +140,7 @@ export const SelectedFileHeader = ({
                     {hasUnsaved && (
                         <span data-cy="unsaved-indicator" style={UNSAVED_CHIP_STYLE}>{t('app.unsaved')}</span>
                     )}
-                    <div data-cy="unsaved-status" role="status" style={VISUALLY_HIDDEN_STYLE}>{unsavedAnnouncement}</div>
+                    <div data-cy="unsaved-status" role="status" /* NOSONAR S6819: an explicit live region; <output> is not announced as one by every screen reader */ style={VISUALLY_HIDDEN_STYLE}>{unsavedAnnouncement}</div>
                 </div>
             </div>
 
@@ -220,7 +221,7 @@ export const SelectedFileHeader = ({
                     {/* Always mounted, so that the reason is announced when it appears; a div, as
                         Moonstone's Typography renders nothing while empty. Only the sentence is live:
                         the list changes at every keystroke. */}
-                    <div id={blockedReasonId} role="status">
+                    <div id={blockedReasonId} role="status" /* NOSONAR S6819: an explicit live region; <output> is not announced as one by every screen reader */>
                         {showBlockedReason && (
                             <Typography variant="caption" style={{color: 'inherit'}}>
                                 {t('editor.validation.saveBlocked', {count: validationErrors.length})}
@@ -249,4 +250,24 @@ export const SelectedFileHeader = ({
             </div>
         </div>
     );
+};
+
+SelectedFileHeader.propTypes = {
+    selectedFile: PropTypes.shape({
+        name: PropTypes.string.isRequired,
+        path: PropTypes.string
+    }).isRequired,
+    titleId: PropTypes.string,
+    selectedConfigState: PropTypes.string,
+    hasUnsaved: PropTypes.bool,
+    isRawMode: PropTypes.bool,
+    isYamlValid: PropTypes.bool,
+    validationErrors: PropTypes.arrayOf(PropTypes.shape({
+        line: PropTypes.number,
+        message: PropTypes.string
+    })),
+    isSaving: PropTypes.bool,
+    isLoadingFile: PropTypes.bool,
+    onSave: PropTypes.func.isRequired,
+    onCancel: PropTypes.func.isRequired
 };

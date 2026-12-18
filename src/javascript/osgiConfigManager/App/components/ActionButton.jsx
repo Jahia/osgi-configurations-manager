@@ -1,4 +1,5 @@
 import React from 'react';
+import PropTypes from 'prop-types';
 import {Button} from '@jahia/moonstone';
 import {WithTooltip} from './WithTooltip';
 
@@ -28,4 +29,14 @@ export const ActionButton = ({
             </WithTooltip>
         </div>
     );
+};
+
+ActionButton.propTypes = {
+    dataCy: PropTypes.string,
+    tooltip: PropTypes.node,
+    describeTooltip: PropTypes.bool,
+    // Passed on to Moonstone's Button: 'default', 'ghost' or 'outlined'.
+    variant: PropTypes.string,
+    // 'default', 'small' or 'big'.
+    size: PropTypes.string
 };

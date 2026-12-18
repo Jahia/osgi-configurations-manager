@@ -59,7 +59,7 @@ class OsgiConfigServicePathTest {
     })
     @DisplayName("S5: validateFilename rejects control characters and line separators")
     void validateFilenameRejectsControlCharacters(String bad, @TempDir Path etc) {
-        // A line break in the name took it out of a wildcard blacklist entry and forged log lines;
+        // A line break in the name took it out of a wildcard blacklist entry and forged log lines.
         // FileInstall does not load such a file, so no real configuration has one.
         OsgiConfigService service = newServicePointedAt(etc);
         assertThrows(IOException.class, () -> service.validateFilename(bad));
@@ -116,8 +116,8 @@ class OsgiConfigServicePathTest {
     @DisplayName("S6: resolveConfigPath rejects a name that would escape the etc dir (layer-1 already blocks '..')")
     void resolveConfigPathRejectsEscape(@TempDir Path etc) {
         OsgiConfigService service = newServicePointedAt(etc);
-        // Any escaping name is stopped by validateFilename (called inside resolveConfigPath);
-        // the startsWith(etcPath) guard is the independent second layer.
+        // Any escaping name is stopped by validateFilename, which resolveConfigPath calls first.
+        // Its check that the path stays under the etc dir is the independent second layer.
         assertThrows(IOException.class, () -> service.resolveConfigPath("../evil.cfg"));
         assertThrows(IOException.class, () -> service.resolveConfigPath("/etc/passwd"));
     }

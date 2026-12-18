@@ -13,31 +13,29 @@ export const isExportable = (filename: string): boolean => configurationStem(fil
 /** The minimum length the server requires of an archive password. */
 export const MIN_ARCHIVE_PASSWORD_LENGTH = 12;
 
-/** A binary file as base64, in chunks: one String.fromCharCode call per byte overflows the stack. */
+/**
+ * A binary file as base64, in chunks: one String.fromCodePoint call with every byte overflows the
+ * stack. Each byte (0-255) becomes the character of that code, as btoa expects.
+ */
 export const arrayBufferToBase64 = (buffer: ArrayBuffer): string => {
     const bytes = new Uint8Array(buffer);
     const chunkSize = 0x8000;
     let binary = '';
     for (let i = 0; i < bytes.length; i += chunkSize) {
-        binary += String.fromCharCode.apply(null, Array.from(bytes.subarray(i, i + chunkSize)));
+        binary += String.fromCodePoint.apply(null, Array.from(bytes.subarray(i, i + chunkSize)));
     }
-    return window.btoa(binary);
+    return globalThis.btoa(binary);
 };
 
 /** Reads a picked file as base64. */
-export const readFileAsBase64 = (file: File): Promise<string> => new Promise((resolve, reject) => {
-    const reader = new FileReader();
-    reader.onload = () => resolve(arrayBufferToBase64(reader.result as ArrayBuffer));
-    reader.onerror = () => reject(reader.error ?? new Error('The file could not be read'));
-    reader.readAsArrayBuffer(file);
-});
+export const readFileAsBase64 = async (file: File): Promise<string> => arrayBufferToBase64(await file.arrayBuffer());
 
 /** Hands the browser a base64 payload as a file to save. */
 export const downloadBase64 = (base64: string, fileName: string): void => {
-    const binary = window.atob(base64);
+    const binary = globalThis.atob(base64);
     const bytes = new Uint8Array(binary.length);
     for (let i = 0; i < binary.length; i++) {
-        bytes[i] = binary.charCodeAt(i);
+        bytes[i] = binary.codePointAt(i);
     }
     const url = URL.createObjectURL(new Blob([bytes], { type: 'application/octet-stream' }));
     const link = document.createElement('a');
@@ -48,5 +46,5 @@ export const downloadBase64 = (base64: string, fileName: string): void => {
     link.click();
     link.remove();
     // After the click has been handled: revoking at once can cancel the download in some browsers.
-    window.setTimeout(() => URL.revokeObjectURL(url), 1000);
+    globalThis.setTimeout(() => URL.revokeObjectURL(url), 1000);
 };

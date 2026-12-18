@@ -110,6 +110,46 @@ describe('findSecretValues in a .yml', () => {
         const text = ['credentials:', '  user: me', 'password: ENC(v3:abc)', 'note: token:not-a-key'].join('\n');
         expect(findSecretValues(text, 'yaml', byName)).toEqual([]);
     });
+
+    // The entry is read in three steps since the single expression it replaced took quadratic time
+    // on a long line. These are the results of that expression, which the steps must keep.
+    it('reads keys, blanks and values as the single expression did', () => {
+        const text = [
+            'password   :   spaced out',
+            '- - token: nested list',
+            '"pass:word # x": quoted',
+            '-secret: dash key',
+            'token:   ',
+            'apiKey:\tTabbed # note',
+            "'credential' : 'a # b'",
+            'password:no-space'
+        ].join('\n');
+        expect(findSecretValues(text, 'yaml', byName)).toEqual([
+            {key: 'password', ranges: [{lineNumber: 1, startColumn: 16, endColumn: 26}]},
+            {key: '-secret', ranges: [{lineNumber: 4, startColumn: 10, endColumn: 18}]},
+            {key: 'apiKey', ranges: [{lineNumber: 6, startColumn: 9, endColumn: 15}]},
+            {key: 'credential', ranges: [{lineNumber: 7, startColumn: 16, endColumn: 23}]}
+        ]);
+        expect(maskSecrets(text, 'yaml', byName)).toBe([
+            'password   :   ••••••••••',
+            '- - token: nested list',
+            '"pass:word # x": quoted',
+            '-secret: ••••••••',
+            'token:   ',
+            'apiKey:\t•••••• # note',
+            "'credential' : •••••••",
+            'password:no-space'
+        ].join('\n'));
+    });
+
+    // 200,000 blanks took the single expression about 20 s, past the test's timeout: now linear.
+    it('reads a long line in linear time', () => {
+        const blanks = ' '.repeat(200000);
+        expect(findSecretValues(`a${blanks}b`, 'yaml', byName)).toEqual([]);
+        expect(findSecretValues(`password${blanks}: s3cret`, 'yaml', byName)).toEqual([
+            {key: 'password', ranges: [{lineNumber: 1, startColumn: 200011, endColumn: 200017}]}
+        ]);
+    });
 });
 
 describe('maskSecrets', () => {

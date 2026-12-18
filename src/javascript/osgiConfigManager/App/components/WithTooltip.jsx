@@ -1,4 +1,5 @@
 import React, {useId} from 'react';
+import PropTypes from 'prop-types';
 import {Tooltip} from '@jahia/moonstone';
 
 // Moonstone's Tooltip clones its child with aria-describedby="moonstone-tooltip_label": an id
@@ -10,6 +11,11 @@ const KeepOwnDescription = ({control, descriptionId}) => (descriptionId
         'aria-describedby': [control.props['aria-describedby'], descriptionId].filter(Boolean).join(' ')
     })
     : control);
+
+KeepOwnDescription.propTypes = {
+    control: PropTypes.element.isRequired,
+    descriptionId: PropTypes.string
+};
 
 /**
  * Moonstone's black tooltip around a control, opened on hover and on keyboard focus.
@@ -32,4 +38,12 @@ export const WithTooltip = ({label, describe = false, children, ...wrapperProps}
             {describe && <span hidden id={descriptionId}>{label}</span>}
         </>
     );
+};
+
+WithTooltip.propTypes = {
+    // The tooltip's text; nothing is drawn around the control while it is empty.
+    label: PropTypes.node,
+    describe: PropTypes.bool,
+    // The one control the tooltip is about.
+    children: PropTypes.element.isRequired
 };

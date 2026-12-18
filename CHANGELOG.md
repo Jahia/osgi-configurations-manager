@@ -19,6 +19,13 @@ adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
   label and a visible hint, each property is announced by its name, the number of matches is said
   once the typing stops, and the button says whether it adds a Metatype property or a custom one.
   Choosing a property puts the focus on its value.
+- **SonarQube analyses the whole module** (#224), the JavaScript and TypeScript of the interface
+  as well as the Java, on the project key the build uses, and on every pull request and push to
+  `main` (`ci.yml`). The issues it reported are fixed or, where the code is deliberate (an
+  accessibility role, an audit log line), justified next to it. Among them, four regular
+  expressions that a crafted input could make run for seconds — in the secret masking, the error
+  messages and the properties grammar of the raw editor — now run in linear time, with the same
+  results.
 
 ### Fixed
 

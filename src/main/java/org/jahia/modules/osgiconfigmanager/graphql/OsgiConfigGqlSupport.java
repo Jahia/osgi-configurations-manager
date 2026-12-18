@@ -40,8 +40,10 @@ final class OsgiConfigGqlSupport {
             "An internal error occurred while processing the request. See server logs for details.";
 
     // Absolute unix paths of >=2 segments (e.g. /opt/karaf/etc/x.cfg), whatever characters a segment
-    // uses (non-ASCII included), and Windows paths (C:\...).
-    private static final Pattern ABSOLUTE_PATH = Pattern.compile("(?:/[^/\\s\"'<>]+){2,}|[A-Za-z]:\\\\[^\\s\"]+");
+    // uses (non-ASCII included), and Windows paths (C:\...). Possessive: a segment never holds a '/',
+    // so giving one back can never let a match succeed, and the greedy group recursed once per
+    // segment, which a long path could turn into a StackOverflowError (Sonar java:S5998).
+    private static final Pattern ABSOLUTE_PATH = Pattern.compile("(?:/[^/\\s\"'<>]++){2,}+|[A-Za-z]:\\\\[^\\s\"]++");
     // \p{Cc} is C0, DEL and C1 (\p{Cntrl} alone stops at ASCII and leaves NEL), plus the two
     // Unicode separators a log viewer may also break a line on.
     private static final Pattern CONTROL_CHARACTERS = Pattern.compile("[\\p{Cc}\\u2028\\u2029]");
@@ -142,11 +144,15 @@ final class OsgiConfigGqlSupport {
         }
         if (e instanceof ConfigAccessDeniedException) {
             // The message quotes the name the caller sent: see auditValue.
-            LOGGER.warn("[AUDIT] Access denied: {}", auditValue(e.getMessage()));
+            if (LOGGER.isWarnEnabled()) {
+                LOGGER.warn("[AUDIT] Access denied: {}", auditValue(e.getMessage()));
+            }
             return new OsgiConfigGqlException(OsgiConfigGqlException.FORBIDDEN, sanitizePath(e.getMessage()));
         }
         if (e instanceof IOException && !(e instanceof JsonProcessingException)) {
-            LOGGER.warn("[AUDIT] Request rejected: {}", auditValue(e.getMessage()));
+            if (LOGGER.isWarnEnabled()) {
+                LOGGER.warn("[AUDIT] Request rejected: {}", auditValue(e.getMessage()));
+            }
             return new OsgiConfigGqlException(OsgiConfigGqlException.BAD_REQUEST, sanitizePath(e.getMessage()));
         }
         LOGGER.error("[AUDIT] Error in osgiConfigManager GraphQL API", e);
@@ -193,6 +199,8 @@ final class OsgiConfigGqlSupport {
     }
 
     static void audit(GqlCaller caller, String action, String filename) {
-        LOGGER.info("[AUDIT] User: {} | Action: {} | File: {}", caller.getName(), action, auditValue(filename));
+        if (LOGGER.isInfoEnabled()) {
+            LOGGER.info("[AUDIT] User: {} | Action: {} | File: {}", caller.getName(), action, auditValue(filename));
+        }
     }
 }

@@ -3,7 +3,7 @@ import registrations from './osgiConfigManager/registerRoutes';
 import i18next from 'i18next';
 import { loadBundledTranslations } from './bundledTranslations';
 
-export default function () {
+export default function initOsgiConfigManager() {
     registry.add('callback', 'osgi-configurations-manager', {
         targets: ['jahiaApp-init:50'],
         callback: async () => {

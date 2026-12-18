@@ -1,4 +1,5 @@
 import React, { useState, useEffect, useMemo, useRef } from 'react';
+import PropTypes from 'prop-types';
 import { createPortal } from 'react-dom';
 import { WithTooltip } from './WithTooltip';
 import {
@@ -29,7 +30,8 @@ import { secretKeyTester } from '../utils/secretMask';
 import {CHROME_TOKENS, FLOATING_TOOLTIP_STYLE, PANEL_ACTIONS_STYLE, scrollBehavior, VISUALLY_HIDDEN_STYLE} from './AppChrome';
 
 const MANAGER_SELF_PID = 'org.jahia.modules.osgiconfigmanager';
-const MANAGER_PASSPHRASE_KEY = 'cryptoSecret';
+// The name of the manager's passphrase property, not a credential: its value lives in the file.
+const MANAGER_PASSPHRASE_KEY = 'cryptoSecret'; // NOSONAR S2068: a property name, not a password
 
 /**
  * True when a row matches the filter: a property whose key, or whose value when it is not a secret,
@@ -52,6 +54,15 @@ export const matchesCfgFilter = (entry, filter, isSecretKey = () => false) => {
     return key.includes(needle) || value.includes(needle);
 };
 
+// The fields of an entry as the rows show them: each is the parsed node ({value, ...}) or, from
+// older callers, the bare value; ?? keeps an empty string.
+const readEntryFields = entry => ({
+    type: entry.type?.value ?? entry.type,
+    key: entry.key?.value ?? entry.key ?? '',
+    value: entry.value?.value ?? entry.value ?? '',
+    isEncrypted: entry.value?.encrypted
+});
+
 // The minimums fit the editor beside the file list at 1440px (about 560px): at 768px, Security and
 // the row actions were scrolled out of view at 100% zoom.
 const CFG_COLUMN_WIDTHS = {
@@ -65,7 +76,7 @@ const CFG_COLUMN_WIDTHS = {
 
 // In a narrow editor the table scrolls sideways inside its own container (a data table may,
 // under WCAG 1.4.10) rather than squeezing its columns until the headers break apart.
-const CFG_TABLE_MIN_WIDTH = `${Object.values(CFG_COLUMN_WIDTHS).reduce((sum, column) => sum + parseInt(column.minWidth, 10), 0)}px`;
+const CFG_TABLE_MIN_WIDTH = `${Object.values(CFG_COLUMN_WIDTHS).reduce((sum, column) => sum + Number.parseInt(column.minWidth, 10), 0)}px`;
 
 const cfgTableHeaderCellStyle = {
     paddingTop: '8px',
@@ -306,12 +317,12 @@ const AutoResizeTextArea = ({ value, onChange, placeholder, style, onFocus, onBl
                 return;
             }
             width = nextWidth;
-            window.cancelAnimationFrame(frame);
-            frame = window.requestAnimationFrame(resize);
+            globalThis.cancelAnimationFrame(frame);
+            frame = globalThis.requestAnimationFrame(resize);
         });
         observer.observe(el);
         return () => {
-            window.cancelAnimationFrame(frame);
+            globalThis.cancelAnimationFrame(frame);
             observer.disconnect();
         };
     }, [fieldSizing]);
@@ -330,7 +341,7 @@ const AutoResizeTextArea = ({ value, onChange, placeholder, style, onFocus, onBl
 
     const handleChange = (e) => {
         if (preventNewlines) {
-            e.target.value = e.target.value.replace(/[\r\n]+/g, '');
+            e.target.value = e.target.value.replaceAll(/[\r\n]+/g, '');
         }
         resize();
         onChange(e);
@@ -549,11 +560,11 @@ export const CfgEditor = ({
 
     useEffect(() => {
         const disarm = () => setDragArmedIndex(null);
-        window.addEventListener('mouseup', disarm);
-        window.addEventListener('touchend', disarm);
+        globalThis.addEventListener('mouseup', disarm);
+        globalThis.addEventListener('touchend', disarm);
         return () => {
-            window.removeEventListener('mouseup', disarm);
-            window.removeEventListener('touchend', disarm);
+            globalThis.removeEventListener('mouseup', disarm);
+            globalThis.removeEventListener('touchend', disarm);
         };
     }, []);
 
@@ -648,7 +659,8 @@ export const CfgEditor = ({
         }
         return showEmptyLines || type !== 'empty';
     };
-    const shownIndices = (Array.isArray(entries) ? entries : [])
+    const entryList = Array.isArray(entries) ? entries : [];
+    const shownIndices = entryList
         .map((entry, index) => (isEntryShown(entry) ? index : -1))
         .filter(index => index !== -1);
 
@@ -682,31 +694,31 @@ export const CfgEditor = ({
         handleReorder(index, target);
         setSelectedIndex(target);
         announce(t('editor.aria.moved', {name, position: position + direction + 1, total: shownIndices.length}));
-        window.requestAnimationFrame(() => {
+        globalThis.requestAnimationFrame(() => {
             document.querySelector(`[data-cy="${focusTarget}-${target}"]`)?.focus();
         });
     };
 
     const filterCount = filtering
-        ? (Array.isArray(entries) ? entries : []).filter(entry => matchesCfgFilter(entry, filter, isSecretKey)).length
+        ? entryList.filter(entry => matchesCfgFilter(entry, filter, isSecretKey)).length
         : null;
 
     // The selection decides where Add inserts. One that is gone (deleted, or past the end) or hidden
     // (filter, toggles) counts as none: Add went after a row the user could not see.
     const selectedShown = selectedIndex !== null && shownIndices.includes(selectedIndex) ? selectedIndex : null;
     function insertionIndex() {
-        return selectedShown !== null ? selectedShown + 1 : (Array.isArray(entries) ? entries.length : 0);
+        return selectedShown === null ? entryList.length : selectedShown + 1;
     }
     const insertDescriptionId = React.useId();
-    const insertDescription = selectedShown !== null
-        ? t('editor.insertPosition.after', {name: entryName(entries[selectedShown], selectedShown)})
-        : t('editor.insertPosition.end');
+    const insertDescription = selectedShown === null
+        ? t('editor.insertPosition.end')
+        : t('editor.insertPosition.after', {name: entryName(entries[selectedShown], selectedShown)});
 
     // Cleared first and set on the next frame: the same text twice (two "empty line 4 deleted") changed
     // no node, and the second was not announced.
     function announce(text) {
         setReorderAnnouncement('');
-        window.requestAnimationFrame(() => setReorderAnnouncement(text));
+        globalThis.requestAnimationFrame(() => setReorderAnnouncement(text));
     }
 
     // What the rows are after the last render, for the delete dialog's focus resolver, which runs on
@@ -730,7 +742,7 @@ export const CfgEditor = ({
                     return previous > index ? previous - 1 : previous;
                 });
                 const next = shown.find(shownIndex => shownIndex >= index);
-                const target = next !== undefined ? next : [...shown].reverse().find(shownIndex => shownIndex < index);
+                const target = next ?? [...shown].reverse().find(shownIndex => shownIndex < index);
                 let element = null;
                 if (target !== undefined) {
                     const row = document.querySelector(`[data-cy="cfg-row-${target}"]`);
@@ -738,7 +750,7 @@ export const CfgEditor = ({
                 }
                 element = element || document.querySelector('[data-cy="cfg-add-property"] button');
                 // After the focus move, so that the field is announced first.
-                window.setTimeout(() => announce(t('editor.aria.deleted', {name})), 0);
+                globalThis.setTimeout(() => announce(t('editor.aria.deleted', {name})), 0);
                 return element;
             }
         });
@@ -777,14 +789,14 @@ export const CfgEditor = ({
         }
         const focusFirst = () => {
             const element = inputRefs.current[faulty[0]]?.key;
-            if (element && element.isConnected) {
+            if (element?.isConnected) {
                 element.focus();
                 element.scrollIntoView?.({block: 'center', behavior: scrollBehavior()});
             }
         };
         if (filtering && faulty.some(index => !matchesCfgFilter(entries[index], filter, isSecretKey))) {
             setFilter('');
-            window.requestAnimationFrame(() => window.requestAnimationFrame(focusFirst));
+            globalThis.requestAnimationFrame(() => globalThis.requestAnimationFrame(focusFirst));
         } else {
             focusFirst();
         }
@@ -811,6 +823,405 @@ export const CfgEditor = ({
             });
         }
     }
+
+    // The table's rows, one function per part, so that each stays readable. Plain functions called
+    // during this render, not components: the markup, and so what React reconciles, is unchanged.
+
+    // The drag zone: the whole handle cell, wider than the icon. Reordering is off while filtering,
+    // since only part of the rows is shown.
+    const renderDragCell = (index, name, isSelected) => (
+        <TableBodyCell
+            data-cy={`cfg-drag-zone-${index}`}
+            data-selected={isSelected ? 'true' : undefined}
+            // The selected row has a bar as well as its tint, so that the selection is
+            // not shown by colour alone (WCAG 1.4.1); a border, kept in forced colours.
+            style={{ ...cfgRowIconCellStyle, ...CFG_COLUMN_WIDTHS.drag, cursor: filtering ? 'default' : 'grab', borderLeft: `3px solid ${isSelected ? 'var(--color-accent_dark_contrast)' : 'transparent'}` }}
+            onMouseDown={() => { if (!filtering) setDragArmedIndex(index); }}
+            onTouchStart={() => { if (!filtering) setDragArmedIndex(index); }}
+        >
+            {/* A real button, so the handle is reachable by keyboard: dragging a row
+                was previously the only way to reorder, which excludes keyboard and
+                assistive-technology users. Arrow Up/Down call the same handleReorder
+                the drop handler uses. stopPropagation keeps a click on the handle from
+                selecting the row. */}
+            <WithTooltip label={t('editor.reorderHandle')}>
+            <button
+                type="button"
+                data-cy={`cfg-reorder-${index}`}
+                className="osgi-cfg-icon-button"
+                aria-label={t('editor.aria.reorder', {name})}
+                onClick={(e) => e.stopPropagation()}
+                onKeyDown={(e) => {
+                    if (e.key === 'ArrowUp') {
+                        e.preventDefault();
+                        moveEntry(index, -1, 'cfg-reorder');
+                    } else if (e.key === 'ArrowDown') {
+                        e.preventDefault();
+                        moveEntry(index, 1, 'cfg-reorder');
+                    }
+                }}
+                style={{ background: 'none', border: 'none', padding: 0, margin: 0, cursor: 'grab', display: 'flex', alignItems: 'center', color: 'var(--color-gray_dark)' }}
+            >
+                <HandleDrag />
+            </button>
+            </WithTooltip>
+        </TableBodyCell>
+    );
+
+    const renderCommentCells = (index, name, value) => {
+        const commentValue = value.startsWith('#') ? value.substring(1).trimStart() : value;
+        return (
+            <>
+                <TableBodyCell
+                    colSpan={2}
+                    style={{
+                        ...cfgRowBaseCellStyle,
+                        ...CFG_COLUMN_WIDTHS.property,
+                        width: 'auto'
+                    }}
+                >
+                    <div style={{ display: 'flex', alignItems: 'flex-start', gap: '6px', width: '100%' }}>
+                        <Typography style={{
+                            color: cfgCommentColor,
+                            fontWeight: 'bold',
+                            fontSize: '14px',
+                            lineHeight: '32px',
+                            flexShrink: 0,
+                            paddingLeft: '8px'
+                        }}>#</Typography>
+                        <AutoResizeTextArea
+                            inputRef={el => setInputRef(index, 'value', el)}
+                            aria-label={t('editor.aria.comment', {name})}
+                            value={commentValue}
+                            onChange={e => onUpdate(index, 'value', '# ' + e.target.value)}
+                            onFocus={() => handleInputFocus(index)}
+                            style={{
+                                ...cfgTextInputStyle,
+                                color: cfgCommentColor,
+                                fontStyle: 'italic',
+                                border: 'none',
+                                paddingLeft: 0
+                            }}
+                        />
+                    </div>
+                </TableBodyCell>
+
+                <TableBodyCell style={{ ...cfgRowBaseCellStyle, ...CFG_COLUMN_WIDTHS.security }}></TableBodyCell>
+            </>
+        );
+    };
+
+    const renderEmptyCells = () => (
+        <>
+            <TableBodyCell style={{ ...cfgRowBaseCellStyle, ...CFG_COLUMN_WIDTHS.property }}></TableBodyCell>
+            <TableBodyCell style={{ ...cfgRowBaseCellStyle, ...CFG_COLUMN_WIDTHS.value }}>
+                <Typography variant="caption" style={{ color: 'var(--color-gray_dark)', fontStyle: 'italic', paddingLeft: '8px' }}>
+                    {t('editor.emptyLine')}
+                </Typography>
+            </TableBodyCell>
+            <TableBodyCell style={{ ...cfgRowBaseCellStyle, ...CFG_COLUMN_WIDTHS.security }}></TableBodyCell>
+        </>
+    );
+
+    const renderKeyCell = (index, name, key) => {
+        const keyProblem = keyProblemMessage(index);
+        const keyErrorId = `cfg-key-error-${index}`;
+        return (
+            <TableBodyCell style={{ ...cfgRowBaseCellStyle, ...CFG_COLUMN_WIDTHS.property }}>
+                <div style={{ display: 'flex', flexDirection: 'column', gap: '4px', width: '100%', minWidth: 0 }}>
+                <div style={{ display: 'flex', alignItems: 'flex-start', gap: '6px', width: '100%' }}>
+                    <AutoResizeTextArea
+                        inputRef={el => setInputRef(index, 'key', el)}
+                        data-cy={`cfg-key-${index}`}
+                        aria-label={t('editor.aria.key', {position: index + 1})}
+                        aria-invalid={keyProblem ? 'true' : undefined}
+                        aria-describedby={keyProblem ? keyErrorId : undefined}
+                        value={key}
+                        onChange={e => onUpdate(index, 'key', e.target.value)}
+                        onFocus={() => handleInputFocus(index)}
+                        preventNewlines={true}
+                        placeholder={t('editor.placeholder.key')}
+                        style={keyProblem ? {...cfgTextInputStyle, border: `2px solid ${cfgErrorColor}`} : cfgTextInputStyle}
+                    />
+                    {propertyMap.get(key) && (
+                        <Tooltip label={<CfgMetatypeInfoTooltip property={propertyMap.get(key)} />}>
+                            {/* A button, so Tab reaches it and the tooltip opens on focus: the
+                                property's documentation was mouse-only (WCAG 2.1.1). */}
+                            <button
+                                type="button"
+                                data-cy={`cfg-metatype-info-${index}`}
+                                className="osgi-cfg-icon-button"
+                                aria-label={t('editor.aria.metatypeInfo', {name})}
+                                onClick={e => e.stopPropagation()}
+                                style={{
+                                    padding: 0,
+                                    fontFamily: 'inherit',
+                                    width: '20px',
+                                    height: '20px',
+                                    borderRadius: '50%',
+                                    border: '1px solid var(--color-accent_light_plain60)',
+                                    background: 'var(--color-accent_light_plain20)',
+                                    color: 'var(--color-accent_dark)',
+                                    display: 'flex',
+                                    alignItems: 'center',
+                                    justifyContent: 'center',
+                                    fontSize: '12px',
+                                    fontWeight: 700,
+                                    cursor: 'help',
+                                    marginTop: '6px',
+                                    flexShrink: 0
+                                }}
+                            >
+                                <span aria-hidden="true">i</span>
+                            </button>
+                        </Tooltip>
+                    )}
+                </div>
+                {keyProblem && (
+                    <Typography id={keyErrorId} data-cy={`cfg-key-error-${index}`} variant="caption" style={{color: cfgErrorColor}}>
+                        {keyProblem}
+                    </Typography>
+                )}
+                </div>
+            </TableBodyCell>
+        );
+    };
+
+    const renderMaskedValue = ({index, name, value, valueRequired, valueHint, valueHintId, isSecretVisible}) => (
+        <div // NOSONAR S6848: not a control, it only keeps a press in the field from starting a row drag
+            style={{ flex: 1, minWidth: 0, display: 'flex', alignItems: 'center', gap: '4px' }}
+            onMouseDown={(e) => e.stopPropagation()}
+            draggable={false}
+            onDragStart={(e) => { e.preventDefault(); e.stopPropagation(); }}
+        >
+            {/* A native input like the other fields: Moonstone's Input drew its own
+                bordered box around this bordered field, a field inside a field. */}
+            <input
+                ref={el => setInputRef(index, 'value', el)}
+                className="osgi-cfg-field"
+                data-cy={`cfg-value-${index}`}
+                value={value}
+                onChange={e => onUpdate(index, 'value', e.target.value)}
+                onFocus={() => handleInputFocus(index)}
+                placeholder={t('editor.placeholder.value')}
+                aria-label={t('editor.aria.value', {name})}
+                aria-required={valueRequired ? 'true' : undefined}
+                aria-describedby={valueHint ? valueHintId : undefined}
+                // Keeps the browser from filling in the admin's saved password.
+                autoComplete="new-password"
+                spellCheck={false}
+                type={isSecretVisible ? 'text' : 'password'}
+                style={{ ...cfgTextInputStyle, font: 'inherit', lineHeight: '1.5', boxSizing: 'border-box', flex: '1 1 auto', minWidth: 0, width: 'auto' }}
+            />
+            {/* 24px, centred on the field: at 16px it sat high and overlapped
+                the field's target (WCAG 2.5.8). */}
+            <WithTooltip label={isSecretVisible ? t('tooltip.hideSecret') : t('tooltip.showSecret')}>
+                <Button
+                    variant="ghost"
+                    icon={isSecretVisible ? <Hidden /> : <Visibility />}
+                    onClick={(e) => { e.stopPropagation(); toggleSecret(index); }}
+                    aria-label={isSecretVisible ? t('editor.aria.hideSecret', {name}) : t('editor.aria.showSecret', {name})}
+                />
+            </WithTooltip>
+        </div>
+    );
+
+    const renderPlainValue = ({index, name, value, valueRequired, valueHint, valueHintId}) => (
+        <AutoResizeTextArea
+            inputRef={el => setInputRef(index, 'value', el)}
+            data-cy={`cfg-value-${index}`}
+            value={value}
+            onChange={e => onUpdate(index, 'value', e.target.value)}
+            onFocus={() => handleInputFocus(index)}
+            // preventNewlines={true} // Allow newlines for values!
+            placeholder={t('editor.placeholder.value')}
+            aria-label={t('editor.aria.value', {name})}
+            aria-required={valueRequired ? 'true' : undefined}
+            aria-describedby={valueHint ? valueHintId : undefined}
+            style={cfgTextInputStyle}
+        />
+    );
+
+    const renderValueCell = (index, name, {type, key, value, isEncrypted}) => {
+        const isMasked = Boolean(isEncrypted) || (type === 'property' && isSecretKey(key));
+        const propertyDefinition = type === 'property' ? propertyMap.get(key) : undefined;
+        const field = {
+            index,
+            name,
+            value,
+            valueRequired: isRequiredWithoutDefault(propertyDefinition),
+            valueHint: valueHintFor(propertyDefinition, t),
+            valueHintId: `cfg-value-hint-${index}`,
+            isSecretVisible: visibleSecrets[index]
+        };
+        return (
+            <TableBodyCell data-cy={`cfg-value-cell-${index}`} style={{ ...cfgRowBaseCellStyle, ...CFG_COLUMN_WIDTHS.value }}>
+                <div style={{ display: 'flex', flexDirection: 'column', gap: '4px', width: '100%', minWidth: 0 }}>
+                {/* The hover shows a revealed secret whole, for the pointer only: the field holds it. */}
+                <div // NOSONAR S6848: a pointer-only preview of the field's own value, not a control
+                    style={{ display: 'flex', alignItems: 'flex-start', gap: '4px', width: '100%', position: 'relative' }}
+                    onMouseEnter={(e) => (isMasked && field.isSecretVisible) ? handleMouseEnter(e, value) : null}
+                    onMouseLeave={() => setOverlay(null)}
+                >
+                    {/* The mark sits by the value it is about, which carries aria-required. */}
+                    {field.valueRequired && (
+                        <span aria-hidden="true" data-cy={`cfg-required-${index}`} style={{color: cfgErrorColor, fontWeight: 700, lineHeight: '32px', flexShrink: 0}}>*</span>
+                    )}
+                    {isMasked ? renderMaskedValue(field) : renderPlainValue(field)}
+
+                </div>
+                {field.valueHint && (
+                    <Typography id={field.valueHintId} data-cy={`cfg-value-hint-${index}`} variant="caption" style={{color: 'var(--color-gray_dark)'}}>
+                        {field.valueHint}
+                    </Typography>
+                )}
+                </div>
+            </TableBodyCell>
+        );
+    };
+
+    const renderSecurityCell = (index, {key, value, isEncrypted}) => (
+        <TableBodyCell style={{ ...cfgRowIconCellStyle, ...CFG_COLUMN_WIDTHS.security }}>
+            <WithTooltip label={t('editor.encryptValueOf', {key: key || `#${index + 1}`})}>
+                <Checkbox
+                    data-cy={`cfg-encrypted-${index}`}
+                    // A title on the cell did not name the input (WCAG 4.1.2).
+                    aria-label={t('editor.encryptValueOf', {key: key || `#${index + 1}`})}
+                    checked={isEncrypted || false}
+                    onChange={() => {
+                        // Sync toggle: Just flip the flag
+                        // handleToggleEncryption passed from parent handles the flag logic
+                        handleToggleEncryption([index, 'value'], isEncrypted, value);
+                    }}
+                />
+            </WithTooltip>
+        </TableBodyCell>
+    );
+
+    // A comment spans the key and value columns, an empty line shows its name, a property its fields.
+    const renderEntryCells = (index, name, fields) => {
+        if (fields.type === 'comment') {
+            return renderCommentCells(index, name, fields.value);
+        }
+        if (fields.type === 'empty') {
+            return renderEmptyCells();
+        }
+        return (
+            <>
+                {renderKeyCell(index, name, fields.key)}
+                {renderValueCell(index, name, fields)}
+                {renderSecurityCell(index, fields)}
+            </>
+        );
+    };
+
+    const renderActionsCell = (index, name) => {
+        const shownPosition = shownIndices.indexOf(index);
+        const canMoveUp = !filtering && shownPosition > 0;
+        const canMoveDown = !filtering && shownPosition < shownIndices.length - 1;
+        return (
+            <TableBodyCell style={{ ...cfgRowIconCellStyle, ...CFG_COLUMN_WIDTHS.actions, gap: '2px' }}>
+                {/* Move up / down in one click: dragging was the only way with a pointer
+                    (WCAG 2.5.7). Out of the Tab order, where the handle's arrow keys
+                    already do it, so a row does not cost two more Tab stops. Default size,
+                    24px: at 16px the three targets overlapped (WCAG 2.5.8). A flex row, as each
+                    tooltip wraps its button in a block. */}
+                <div style={{ display: 'flex', alignItems: 'center', gap: '2px' }}>
+                <WithTooltip label={t('editor.aria.moveUp', {name})}>
+                    <Button
+                        data-cy={`cfg-move-up-${index}`}
+                        icon={<ChevronUp />}
+                        variant="ghost"
+                        tabIndex={-1}
+                        isDisabled={!canMoveUp}
+                        aria-label={t('editor.aria.moveUp', {name})}
+                        onClick={(e) => {
+                            e.stopPropagation();
+                            moveEntry(index, -1, 'cfg-reorder');
+                        }}
+                    />
+                </WithTooltip>
+                <WithTooltip label={t('editor.aria.moveDown', {name})}>
+                    <Button
+                        data-cy={`cfg-move-down-${index}`}
+                        icon={<ChevronDown />}
+                        variant="ghost"
+                        tabIndex={-1}
+                        isDisabled={!canMoveDown}
+                        aria-label={t('editor.aria.moveDown', {name})}
+                        onClick={(e) => {
+                            e.stopPropagation();
+                            moveEntry(index, 1, 'cfg-reorder');
+                        }}
+                    />
+                </WithTooltip>
+                <WithTooltip label={t('editor.aria.delete', {name})}>
+                    <Button
+                        data-cy={`cfg-delete-${index}`}
+                        // A trash can: the X also closes the dialogs (WCAG 3.2.4).
+                        icon={<Delete />}
+                        variant="ghost"
+                        color="danger"
+                        aria-label={t('editor.aria.delete', {name})}
+                        onClick={(e) => {
+                            e.stopPropagation();
+                            requestDelete(index);
+                        }}
+                    />
+                </WithTooltip>
+                </div>
+            </TableBodyCell>
+        );
+    };
+
+    const renderRow = (entry, index) => {
+        if (!isEntryShown(entry)) {
+            return null;
+        }
+        const fields = readEntryFields(entry);
+        const name = entryName(entry, index);
+        const isSelected = selectedShown === index;
+
+        const rowStyle = {
+            cursor: 'default',
+            backgroundColor: isSelected ? CHROME_TOKENS.selectionColor : 'transparent',
+            borderBottom: '1px solid var(--color-gray_light40)',
+            height: 'auto',
+            minHeight: '48px',
+            alignItems: 'flex-start'
+        };
+
+        return (
+            <TableRow
+                // Entries have no identity of their own (a key may be empty, or repeated while typed):
+                // rows are keyed by position, and moveEntry moves the focus with a moved row.
+                key={index} // NOSONAR S6479: no stable id to key by, see above
+                // Moonstone makes every row a Tab stop with nothing to do on it.
+                tabIndex={undefined}
+                data-cy={`cfg-row-${index}`}
+                aria-current={isSelected ? 'true' : undefined}
+                style={rowStyle}
+                className={draggedIndex === index ? "moonstone-drag" : ""}
+                draggable={dragArmedIndex === index}
+                onDragStart={(e) => handleDragStart(e, index)}
+                onDragOver={(e) => handleDragOver(e, index)}
+                onDrop={(e) => handleDrop(e, index)}
+                onDragEnd={handleDragEnd}
+                onClick={() => handleRowClick(index)}
+            >
+                {renderDragCell(index, name, isSelected)}
+
+                <TableBodyCell style={{ ...cfgRowIconCellStyle, ...CFG_COLUMN_WIDTHS.type }}>
+                    {/* Decorative: the row's field is named as a comment. */}
+                    {fields.type === 'comment' && <Comments size="small" aria-hidden="true" focusable="false" style={{ color: cfgCommentColor }} />}
+                </TableBodyCell>
+
+                {renderEntryCells(index, name, fields)}
+
+                {renderActionsCell(index, name)}
+            </TableRow>
+        );
+    };
 
     return (
         // minHeight 0, not overflow hidden: the table scrolls in its own box, and a hidden overflow
@@ -846,7 +1257,7 @@ export const CfgEditor = ({
                     />
                 </div>
                 {/* Mounted before the count appears, so screen readers announce it (WCAG 4.1.3). */}
-                <div role="status">
+                <div role="status" /* NOSONAR S6819: an explicit live region; <output> is not announced as one by every screen reader */>
                     {filtering && (
                         <Typography variant="caption" data-cy="cfg-filter-count" style={{color: 'var(--color-gray_dark)'}}>
                             {t('editor.filter.count', {count: filterCount})}
@@ -854,7 +1265,7 @@ export const CfgEditor = ({
                     )}
                 </div>
             </div>
-            <div role="status" data-cy="cfg-reorder-status" style={VISUALLY_HIDDEN_STYLE}>{reorderAnnouncement}</div>
+            <div role="status" /* NOSONAR S6819: an explicit live region; <output> is not announced as one by every screen reader */ data-cy="cfg-reorder-status" style={VISUALLY_HIDDEN_STYLE}>{reorderAnnouncement}</div>
             {showRequiredLegend && (
                 <Typography variant="caption" data-cy="cfg-required-legend" style={{color: 'var(--color-gray_dark)'}}>
                     {t('editor.required.legend')}
@@ -868,357 +1279,7 @@ export const CfgEditor = ({
                 <Table className="osgi-cfg-table" aria-label={t('editor.aria.table')} style={{ width: '100%', minWidth: CFG_TABLE_MIN_WIDTH }}>
                     <CfgEditorHeader t={t} />
                     <TableBody>
-                        {Array.isArray(entries) && entries.map((entry, index) => {
-                            // Fix extraction logic: check for value existence before fallback
-                            // use ?? to handle empty strings correctly
-                            const type = entry.type?.value ?? entry.type;
-
-                            if (!isEntryShown(entry)) {
-                                return null;
-                            }
-                            const name = entryName(entry, index);
-                            const shownPosition = shownIndices.indexOf(index);
-                            const canMoveUp = !filtering && shownPosition > 0;
-                            const canMoveDown = !filtering && shownPosition < shownIndices.length - 1;
-                            const key = entry.key?.value ?? entry.key ?? '';
-                            const value = entry.value?.value ?? entry.value ?? '';
-
-                            const valueNode = entry.value;
-                            const isEncrypted = valueNode?.encrypted;
-                            const isMasked = Boolean(isEncrypted) || (type === 'property' && isSecretKey(key));
-                            const isSelected = selectedShown === index;
-                            const keyProblem = keyProblemMessage(index);
-                            const keyErrorId = `cfg-key-error-${index}`;
-                            const propertyDefinition = type === 'property' ? propertyMap.get(key) : undefined;
-                            const valueHint = valueHintFor(propertyDefinition, t);
-                            const valueHintId = `cfg-value-hint-${index}`;
-                            const valueRequired = isRequiredWithoutDefault(propertyDefinition);
-
-                            const commentValue = type === 'comment' && value.startsWith('#') ? value.substring(1).trimStart() : value;
-                            const isSecretVisible = visibleSecrets[index];
-
-                            const rowStyle = {
-                                cursor: 'default',
-                                backgroundColor: isSelected ? CHROME_TOKENS.selectionColor : 'transparent',
-                                borderBottom: '1px solid var(--color-gray_light40)',
-                                height: 'auto',
-                                minHeight: '48px',
-                                alignItems: 'flex-start'
-                            };
-
-                            return (
-                                <TableRow
-                                    key={index}
-                                    // Moonstone makes every row a Tab stop with nothing to do on it.
-                                    tabIndex={undefined}
-                                    data-cy={`cfg-row-${index}`}
-                                    aria-current={isSelected ? 'true' : undefined}
-                                    style={rowStyle}
-                                    className={draggedIndex === index ? "moonstone-drag" : ""}
-                                    draggable={dragArmedIndex === index}
-                                    onDragStart={(e) => handleDragStart(e, index)}
-                                    onDragOver={(e) => handleDragOver(e, index)}
-                                    onDrop={(e) => handleDrop(e, index)}
-                                    onDragEnd={handleDragEnd}
-                                    onClick={() => handleRowClick(index)}
-                                >
-                                    {/* The drag zone: the whole handle cell, wider than the icon. Reordering is
-                                        off while filtering, since only part of the rows is shown. */}
-                                    <TableBodyCell
-                                        data-cy={`cfg-drag-zone-${index}`}
-                                        data-selected={isSelected ? 'true' : undefined}
-                                        // The selected row has a bar as well as its tint, so that the selection is
-                                        // not shown by colour alone (WCAG 1.4.1); a border, kept in forced colours.
-                                        style={{ ...cfgRowIconCellStyle, ...CFG_COLUMN_WIDTHS.drag, cursor: filtering ? 'default' : 'grab', borderLeft: `3px solid ${isSelected ? 'var(--color-accent_dark_contrast)' : 'transparent'}` }}
-                                        onMouseDown={() => { if (!filtering) setDragArmedIndex(index); }}
-                                        onTouchStart={() => { if (!filtering) setDragArmedIndex(index); }}
-                                    >
-                                        {/* A real button, so the handle is reachable by keyboard: dragging a row
-                                            was previously the only way to reorder, which excludes keyboard and
-                                            assistive-technology users. Arrow Up/Down call the same handleReorder
-                                            the drop handler uses. stopPropagation keeps a click on the handle from
-                                            selecting the row. */}
-                                        <WithTooltip label={t('editor.reorderHandle')}>
-                                        <button
-                                            type="button"
-                                            data-cy={`cfg-reorder-${index}`}
-                                            className="osgi-cfg-icon-button"
-                                            aria-label={t('editor.aria.reorder', {name})}
-                                            onClick={(e) => e.stopPropagation()}
-                                            onKeyDown={(e) => {
-                                                if (e.key === 'ArrowUp') {
-                                                    e.preventDefault();
-                                                    moveEntry(index, -1, 'cfg-reorder');
-                                                } else if (e.key === 'ArrowDown') {
-                                                    e.preventDefault();
-                                                    moveEntry(index, 1, 'cfg-reorder');
-                                                }
-                                            }}
-                                            style={{ background: 'none', border: 'none', padding: 0, margin: 0, cursor: 'grab', display: 'flex', alignItems: 'center', color: 'var(--color-gray_dark)' }}
-                                        >
-                                            <HandleDrag />
-                                        </button>
-                                        </WithTooltip>
-                                    </TableBodyCell>
-
-                                    <TableBodyCell style={{ ...cfgRowIconCellStyle, ...CFG_COLUMN_WIDTHS.type }}>
-                                        {/* Decorative: the row's field is named as a comment. */}
-                                        {type === 'comment' && <Comments size="small" aria-hidden="true" focusable="false" style={{ color: cfgCommentColor }} />}
-                                    </TableBodyCell>
-
-                                    {type === 'comment' ? (
-                                        <>
-                                            <TableBodyCell
-                                                colSpan={2}
-                                                style={{
-                                                    ...cfgRowBaseCellStyle,
-                                                    ...CFG_COLUMN_WIDTHS.property,
-                                                    width: 'auto'
-                                                }}
-                                            >
-                                                <div style={{ display: 'flex', alignItems: 'flex-start', gap: '6px', width: '100%' }}>
-                                                    <Typography style={{
-                                                        color: cfgCommentColor,
-                                                        fontWeight: 'bold',
-                                                        fontSize: '14px',
-                                                        lineHeight: '32px',
-                                                        flexShrink: 0,
-                                                        paddingLeft: '8px'
-                                                    }}>#</Typography>
-                                                    <AutoResizeTextArea
-                                                        inputRef={el => setInputRef(index, 'value', el)}
-                                                        aria-label={t('editor.aria.comment', {name})}
-                                                        value={commentValue}
-                                                        onChange={e => onUpdate(index, 'value', '# ' + e.target.value)}
-                                                        onFocus={() => handleInputFocus(index)}
-                                                        style={{
-                                                            ...cfgTextInputStyle,
-                                                            color: cfgCommentColor,
-                                                            fontStyle: 'italic',
-                                                            border: 'none',
-                                                            paddingLeft: 0
-                                                        }}
-                                                    />
-                                                </div>
-                                            </TableBodyCell>
-
-                                            <TableBodyCell style={{ ...cfgRowBaseCellStyle, ...CFG_COLUMN_WIDTHS.security }}></TableBodyCell>
-                                        </>
-                                    ) : type === 'empty' ? (
-                                        <>
-                                            <TableBodyCell style={{ ...cfgRowBaseCellStyle, ...CFG_COLUMN_WIDTHS.property }}></TableBodyCell>
-                                            <TableBodyCell style={{ ...cfgRowBaseCellStyle, ...CFG_COLUMN_WIDTHS.value }}>
-                                                <Typography variant="caption" style={{ color: 'var(--color-gray_dark)', fontStyle: 'italic', paddingLeft: '8px' }}>
-                                                    {t('editor.emptyLine')}
-                                                </Typography>
-                                            </TableBodyCell>
-                                            <TableBodyCell style={{ ...cfgRowBaseCellStyle, ...CFG_COLUMN_WIDTHS.security }}></TableBodyCell>
-                                        </>
-                                    ) : (
-                                        <>
-                                            <TableBodyCell style={{ ...cfgRowBaseCellStyle, ...CFG_COLUMN_WIDTHS.property }}>
-                                                <div style={{ display: 'flex', flexDirection: 'column', gap: '4px', width: '100%', minWidth: 0 }}>
-                                                <div style={{ display: 'flex', alignItems: 'flex-start', gap: '6px', width: '100%' }}>
-                                                    <AutoResizeTextArea
-                                                        inputRef={el => setInputRef(index, 'key', el)}
-                                                        data-cy={`cfg-key-${index}`}
-                                                        aria-label={t('editor.aria.key', {position: index + 1})}
-                                                        aria-invalid={keyProblem ? 'true' : undefined}
-                                                        aria-describedby={keyProblem ? keyErrorId : undefined}
-                                                        value={key}
-                                                        onChange={e => onUpdate(index, 'key', e.target.value)}
-                                                        onFocus={() => handleInputFocus(index)}
-                                                        preventNewlines={true}
-                                                        placeholder={t('editor.placeholder.key')}
-                                                        style={keyProblem ? {...cfgTextInputStyle, border: `2px solid ${cfgErrorColor}`} : cfgTextInputStyle}
-                                                    />
-                                                    {propertyMap.get(key) && (
-                                                        <Tooltip label={<CfgMetatypeInfoTooltip property={propertyMap.get(key)} />}>
-                                                            {/* A button, so Tab reaches it and the tooltip opens on focus: the
-                                                                property's documentation was mouse-only (WCAG 2.1.1). */}
-                                                            <button
-                                                                type="button"
-                                                                data-cy={`cfg-metatype-info-${index}`}
-                                                                className="osgi-cfg-icon-button"
-                                                                aria-label={t('editor.aria.metatypeInfo', {name})}
-                                                                onClick={e => e.stopPropagation()}
-                                                                style={{
-                                                                    padding: 0,
-                                                                    fontFamily: 'inherit',
-                                                                    width: '20px',
-                                                                    height: '20px',
-                                                                    borderRadius: '50%',
-                                                                    border: '1px solid var(--color-accent_light_plain60)',
-                                                                    background: 'var(--color-accent_light_plain20)',
-                                                                    color: 'var(--color-accent_dark)',
-                                                                    display: 'flex',
-                                                                    alignItems: 'center',
-                                                                    justifyContent: 'center',
-                                                                    fontSize: '12px',
-                                                                    fontWeight: 700,
-                                                                    cursor: 'help',
-                                                                    marginTop: '6px',
-                                                                    flexShrink: 0
-                                                                }}
-                                                            >
-                                                                <span aria-hidden="true">i</span>
-                                                            </button>
-                                                        </Tooltip>
-                                                    )}
-                                                </div>
-                                                {keyProblem && (
-                                                    <Typography id={keyErrorId} data-cy={`cfg-key-error-${index}`} variant="caption" style={{color: cfgErrorColor}}>
-                                                        {keyProblem}
-                                                    </Typography>
-                                                )}
-                                                </div>
-                                            </TableBodyCell>
-
-                                            <TableBodyCell data-cy={`cfg-value-cell-${index}`} style={{ ...cfgRowBaseCellStyle, ...CFG_COLUMN_WIDTHS.value }}>
-                                                <div style={{ display: 'flex', flexDirection: 'column', gap: '4px', width: '100%', minWidth: 0 }}>
-                                                <div
-                                                    style={{ display: 'flex', alignItems: 'flex-start', gap: '4px', width: '100%', position: 'relative' }}
-                                                    onMouseEnter={(e) => (isMasked && isSecretVisible) ? handleMouseEnter(e, value) : null}
-                                                    onMouseLeave={() => setOverlay(null)}
-                                                >
-                                                    {/* The mark sits by the value it is about, which carries aria-required. */}
-                                                    {valueRequired && (
-                                                        <span aria-hidden="true" data-cy={`cfg-required-${index}`} style={{color: cfgErrorColor, fontWeight: 700, lineHeight: '32px', flexShrink: 0}}>*</span>
-                                                    )}
-                                                    {isMasked ? (
-                                                        <div
-                                                            style={{ flex: 1, minWidth: 0, display: 'flex', alignItems: 'center', gap: '4px' }}
-                                                            onMouseDown={(e) => e.stopPropagation()}
-                                                            draggable={false}
-                                                            onDragStart={(e) => { e.preventDefault(); e.stopPropagation(); }}
-                                                        >
-                                                            {/* A native input like the other fields: Moonstone's Input drew its own
-                                                                bordered box around this bordered field, a field inside a field. */}
-                                                            <input
-                                                                ref={el => setInputRef(index, 'value', el)}
-                                                                className="osgi-cfg-field"
-                                                                data-cy={`cfg-value-${index}`}
-                                                                value={value}
-                                                                onChange={e => onUpdate(index, 'value', e.target.value)}
-                                                                onFocus={() => handleInputFocus(index)}
-                                                                placeholder={t('editor.placeholder.value')}
-                                                                aria-label={t('editor.aria.value', {name})}
-                                                                aria-required={valueRequired ? 'true' : undefined}
-                                                                aria-describedby={valueHint ? valueHintId : undefined}
-                                                                // Keeps the browser from filling in the admin's saved password.
-                                                                autoComplete="new-password"
-                                                                spellCheck={false}
-                                                                type={!isSecretVisible ? 'password' : 'text'}
-                                                                style={{ ...cfgTextInputStyle, font: 'inherit', lineHeight: '1.5', boxSizing: 'border-box', flex: '1 1 auto', minWidth: 0, width: 'auto' }}
-                                                            />
-                                                            {/* 24px, centred on the field: at 16px it sat high and overlapped
-                                                                the field's target (WCAG 2.5.8). */}
-                                                            <WithTooltip label={isSecretVisible ? t('tooltip.hideSecret') : t('tooltip.showSecret')}>
-                                                                <Button
-                                                                    variant="ghost"
-                                                                    icon={isSecretVisible ? <Hidden /> : <Visibility />}
-                                                                    onClick={(e) => { e.stopPropagation(); toggleSecret(index); }}
-                                                                    aria-label={isSecretVisible ? t('editor.aria.hideSecret', {name}) : t('editor.aria.showSecret', {name})}
-                                                                />
-                                                            </WithTooltip>
-                                                        </div>
-                                                    ) : (
-                                                        <AutoResizeTextArea
-                                                            inputRef={el => setInputRef(index, 'value', el)}
-                                                            data-cy={`cfg-value-${index}`}
-                                                            value={value}
-                                                            onChange={e => onUpdate(index, 'value', e.target.value)}
-                                                            onFocus={() => handleInputFocus(index)}
-                                                            // preventNewlines={true} // Allow newlines for values!
-                                                            placeholder={t('editor.placeholder.value')}
-                                                            aria-label={t('editor.aria.value', {name})}
-                                                            aria-required={valueRequired ? 'true' : undefined}
-                                                            aria-describedby={valueHint ? valueHintId : undefined}
-                                                            style={cfgTextInputStyle}
-                                                        />
-                                                    )}
-
-                                                </div>
-                                                {valueHint && (
-                                                    <Typography id={valueHintId} data-cy={`cfg-value-hint-${index}`} variant="caption" style={{color: 'var(--color-gray_dark)'}}>
-                                                        {valueHint}
-                                                    </Typography>
-                                                )}
-                                                </div>
-                                            </TableBodyCell>
-
-                                            <TableBodyCell style={{ ...cfgRowIconCellStyle, ...CFG_COLUMN_WIDTHS.security }}>
-                                                <WithTooltip label={t('editor.encryptValueOf', {key: key || `#${index + 1}`})}>
-                                                    <Checkbox
-                                                        data-cy={`cfg-encrypted-${index}`}
-                                                        // A title on the cell did not name the input (WCAG 4.1.2).
-                                                        aria-label={t('editor.encryptValueOf', {key: key || `#${index + 1}`})}
-                                                        checked={isEncrypted || false}
-                                                        onChange={() => {
-                                                            // Sync toggle: Just flip the flag
-                                                            // handleToggleEncryption passed from parent handles the flag logic
-                                                            handleToggleEncryption([index, 'value'], isEncrypted, value);
-                                                        }}
-                                                    />
-                                                </WithTooltip>
-                                            </TableBodyCell>
-                                        </>
-                                    )}
-
-                                    <TableBodyCell style={{ ...cfgRowIconCellStyle, ...CFG_COLUMN_WIDTHS.actions, gap: '2px' }}>
-                                        {/* Move up / down in one click: dragging was the only way with a pointer
-                                            (WCAG 2.5.7). Out of the Tab order, where the handle's arrow keys
-                                            already do it, so a row does not cost two more Tab stops. Default size,
-                                            24px: at 16px the three targets overlapped (WCAG 2.5.8). A flex row, as each
-                                            tooltip wraps its button in a block. */}
-                                        <div style={{ display: 'flex', alignItems: 'center', gap: '2px' }}>
-                                        <WithTooltip label={t('editor.aria.moveUp', {name})}>
-                                            <Button
-                                                data-cy={`cfg-move-up-${index}`}
-                                                icon={<ChevronUp />}
-                                                variant="ghost"
-                                                tabIndex={-1}
-                                                isDisabled={!canMoveUp}
-                                                aria-label={t('editor.aria.moveUp', {name})}
-                                                onClick={(e) => {
-                                                    e.stopPropagation();
-                                                    moveEntry(index, -1, 'cfg-reorder');
-                                                }}
-                                            />
-                                        </WithTooltip>
-                                        <WithTooltip label={t('editor.aria.moveDown', {name})}>
-                                            <Button
-                                                data-cy={`cfg-move-down-${index}`}
-                                                icon={<ChevronDown />}
-                                                variant="ghost"
-                                                tabIndex={-1}
-                                                isDisabled={!canMoveDown}
-                                                aria-label={t('editor.aria.moveDown', {name})}
-                                                onClick={(e) => {
-                                                    e.stopPropagation();
-                                                    moveEntry(index, 1, 'cfg-reorder');
-                                                }}
-                                            />
-                                        </WithTooltip>
-                                        <WithTooltip label={t('editor.aria.delete', {name})}>
-                                            <Button
-                                                data-cy={`cfg-delete-${index}`}
-                                                // A trash can: the X also closes the dialogs (WCAG 3.2.4).
-                                                icon={<Delete />}
-                                                variant="ghost"
-                                                color="danger"
-                                                aria-label={t('editor.aria.delete', {name})}
-                                                onClick={(e) => {
-                                                    e.stopPropagation();
-                                                    requestDelete(index);
-                                                }}
-                                            />
-                                        </WithTooltip>
-                                        </div>
-                                    </TableBodyCell>
-                                </TableRow>
-                            );
-                        })}
+                        {entryList.map((entry, index) => renderRow(entry, index))}
                         {emptyTableMessage && (
                             <TableRow tabIndex={undefined} data-cy="cfg-table-empty">
                                 {/* headers="": a screen reader otherwise reads the six column headers first. */}
@@ -1256,4 +1317,90 @@ export const CfgEditor = ({
             />
         </div>
     );
+};
+
+// A field of an entry: the parsed node ({value, encrypted...}) or, from older callers, the bare value.
+const cfgEntryFieldPropType = PropTypes.oneOfType([
+    PropTypes.string,
+    PropTypes.shape({
+        value: PropTypes.string,
+        encrypted: PropTypes.bool
+    })
+]);
+
+const metatypeDefinitionPropType = PropTypes.shape({
+    pid: PropTypes.string,
+    name: PropTypes.string,
+    description: PropTypes.string,
+    properties: PropTypes.arrayOf(PropTypes.shape({
+        id: PropTypes.string,
+        name: PropTypes.string,
+        description: PropTypes.string,
+        type: PropTypes.string,
+        cardinality: PropTypes.number,
+        optional: PropTypes.bool,
+        defaultValues: PropTypes.arrayOf(PropTypes.string),
+        options: PropTypes.arrayOf(PropTypes.shape({
+            label: PropTypes.string,
+            value: PropTypes.string
+        }))
+    }))
+});
+
+EditorToolbarButton.propTypes = {
+    dataCy: PropTypes.string,
+    tooltip: PropTypes.node
+};
+
+CfgEditorFooter.propTypes = {
+    t: PropTypes.func.isRequired,
+    visualFormattingControlsEnabled: PropTypes.bool,
+    showComments: PropTypes.bool,
+    showEmptyLines: PropTypes.bool,
+    onToggleComments: PropTypes.func,
+    onToggleEmptyLines: PropTypes.func,
+    onAddProperty: PropTypes.func.isRequired,
+    onAddComment: PropTypes.func,
+    onAddEmptyLine: PropTypes.func,
+    insertDescriptionId: PropTypes.string
+};
+
+CfgEditorHeader.propTypes = {
+    t: PropTypes.func.isRequired
+};
+
+AutoResizeTextArea.propTypes = {
+    value: PropTypes.string,
+    onChange: PropTypes.func.isRequired,
+    placeholder: PropTypes.string,
+    style: PropTypes.object,
+    onFocus: PropTypes.func,
+    onBlur: PropTypes.func,
+    // A callback ref: called with the textarea once it is mounted.
+    inputRef: PropTypes.func,
+    preventNewlines: PropTypes.bool
+};
+
+CfgEditor.propTypes = {
+    entries: PropTypes.arrayOf(PropTypes.shape({
+        type: cfgEntryFieldPropType,
+        key: cfgEntryFieldPropType,
+        value: cfgEntryFieldPropType
+    })),
+    handlePropUpdate: PropTypes.func.isRequired,
+    handleDeleteProperty: PropTypes.func.isRequired,
+    handleAddCfgEntry: PropTypes.func.isRequired,
+    handleReorder: PropTypes.func.isRequired,
+    setModalConfig: PropTypes.func.isRequired,
+    handleToggleEncryption: PropTypes.func.isRequired,
+    visualFormattingControlsEnabled: PropTypes.bool,
+    showComments: PropTypes.bool,
+    handleToggleComments: PropTypes.func,
+    setShowComments: PropTypes.func,
+    showEmptyLines: PropTypes.bool,
+    handleToggleEmptyLines: PropTypes.func,
+    setShowEmptyLines: PropTypes.func,
+    metatypeDefinition: metatypeDefinitionPropType,
+    showKeyProblems: PropTypes.bool,
+    keyProblemsFocusRequest: PropTypes.number
 };

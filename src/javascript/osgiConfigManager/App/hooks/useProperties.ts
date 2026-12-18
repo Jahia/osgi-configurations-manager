@@ -1,7 +1,7 @@
 import { useState, useCallback } from 'react';
 import { updateStateDeep } from '../utils/configUtils';
 import { useTranslation } from 'react-i18next';
-// import { osgiService } from '../api/osgiService';
+
 export const useProperties = () => {
     const { t } = useTranslation('osgi-configurations-manager');
     const [properties, setProperties] = useState<any>({});
@@ -24,7 +24,7 @@ export const useProperties = () => {
             target = target?.[part];
         }
 
-        if (target && Object.prototype.hasOwnProperty.call(target, key)) {
+        if (target && Object.hasOwn(target, key)) {
             onError(t('modal.error.propertyExists', { name: key }));
             return;
         }
@@ -35,8 +35,8 @@ export const useProperties = () => {
     const handleAddItem = useCallback((path: (string | number)[], val?: string) => {
         setProperties((prev: any) => {
             let curr = prev;
-            for (let i = 0; i < path.length; i++) {
-                curr = curr[path[i]];
+            for (const part of path) {
+                curr = curr[part];
             }
             const nextIdx = Array.isArray(curr) ? curr.length : 0;
             return updateStateDeep(prev, 0, [...path, nextIdx], 'value', val || '', true);

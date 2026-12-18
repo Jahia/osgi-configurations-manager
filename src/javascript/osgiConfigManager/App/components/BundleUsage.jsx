@@ -1,4 +1,5 @@
 import React, {useEffect, useId, useState} from 'react';
+import PropTypes from 'prop-types';
 import {Typography} from '@jahia/moonstone';
 import {useTranslation} from 'react-i18next';
 import {osgiService} from '../api/osgiService';
@@ -79,13 +80,16 @@ export const BundleUsage = ({fileName, isLoadingFile = false}) => {
     }
 
     return (
-        <div data-cy="bundle-usage" role="group" aria-labelledby={labelId} style={{marginTop: '8px', minWidth: 0}}>
+        // role="group", not a <fieldset>: Jahia's administration stylesheet gives every fieldset an
+        // !important padding and border that inline styles cannot undo.
+        <div data-cy="bundle-usage" role="group" aria-labelledby={labelId} style={{marginTop: '8px', minWidth: 0}} /* NOSONAR: see above */>
             <Typography id={labelId} variant="caption" weight="bold" style={{color: CHROME_TOKENS.strongTextColor}}>
                 {t('bundleUsage.title')}
             </Typography>
             {/* Always mounted, so that the outcome is announced when it arrives; a div, as
-                Moonstone's Typography renders nothing while empty. */}
-            <div data-cy="bundle-usage-status" role="status">
+                Moonstone's Typography renders nothing while empty, and not an <output>, which
+                ModuleModal's [role="status"] selector would not keep out of inert. */}
+            <div data-cy="bundle-usage-status" role="status" /* NOSONAR: see above */>
                 {message && (
                     <Typography variant="caption" style={TEXT_STYLE}>{message}</Typography>
                 )}
@@ -106,4 +110,11 @@ export const BundleUsage = ({fileName, isLoadingFile = false}) => {
             )}
         </div>
     );
+};
+
+BundleUsage.propTypes = {
+    // The open configuration file; nothing is loaded without one.
+    fileName: PropTypes.string,
+    // The file itself is still loading: the usage waits for it.
+    isLoadingFile: PropTypes.bool
 };

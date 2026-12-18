@@ -34,6 +34,7 @@ class EncryptedValuesConfigurationPluginTest {
         CryptoEngine.configureSecret(null);
     }
 
+    @SuppressWarnings("deprecation") // unbound v2 values: the plugin decrypts them until the migration to v3 has run
     private static String enc(String plaintext) {
         return "ENC(" + CryptoEngine.encryptString(plaintext) + ")";
     }

@@ -50,6 +50,8 @@ final class ConfigurationUsageLookup {
     static final String MANAGED_SERVICE = "MANAGED_SERVICE";
     static final String MANAGED_SERVICE_FACTORY = "MANAGED_SERVICE_FACTORY";
     static final String METATYPE = "METATYPE";
+    /** The key of a bundle entry's list of usages. */
+    static final String USAGES = "usages";
     private static final List<String> KIND_ORDER =
             List.of(BOUND, COMPONENT, MANAGED_SERVICE, MANAGED_SERVICE_FACTORY, METATYPE);
 
@@ -135,8 +137,8 @@ final class ConfigurationUsageLookup {
         List<Map<String, Object>> result = new ArrayList<>(byBundle.values());
         for (Map<String, Object> entry : result) {
             @SuppressWarnings("unchecked")
-            List<Map<String, Object>> usages = (List<Map<String, Object>>) entry.get("usages");
-            usages.sort(Comparator.comparingInt(usage -> KIND_ORDER.indexOf((String) usage.get("kind"))));
+            List<Map<String, Object>> usages = (List<Map<String, Object>>) entry.get(USAGES);
+            usages.sort(Comparator.comparingInt(usage -> KIND_ORDER.indexOf(usage.get("kind"))));
         }
         result.sort(Comparator.comparing((Map<String, Object> entry) -> String.valueOf(entry.get("symbolicName")))
                 .thenComparing(entry -> String.valueOf(entry.get("version"))));
@@ -299,26 +301,29 @@ final class ConfigurationUsageLookup {
             return;
         }
         for (Bundle bundle : bundles) {
-            if (bundle == null || bundle.getState() < Bundle.STARTING) {
-                continue;
+            if (bundle != null && bundle.getState() >= Bundle.STARTING) {
+                collectMetatypeOf(target, bundle, byBundle);
             }
-            try {
-                MetaTypeInformation information = metaTypeService.getMetaTypeInformation(bundle);
-                if (information == null) {
-                    continue;
-                }
-                if (target.pid != null && contains(information.getPids(), target.pid)) {
-                    addUsage(byBundle, bundle, METATYPE, target.pid, null);
-                }
-                // A factory instance is described by a factory definition, or by a plain one that a
-                // ManagedServiceFactory serves (the manager offers those as factories too).
-                if (target.factoryPid != null && (contains(information.getFactoryPids(), target.factoryPid)
-                        || contains(information.getPids(), target.factoryPid))) {
-                    addUsage(byBundle, bundle, METATYPE, target.factoryPid, null);
-                }
-            } catch (RuntimeException e) {
-                LOGGER.debug("Unable to inspect metatype information for bundle {}", bundle.getSymbolicName(), e);
+        }
+    }
+
+    private void collectMetatypeOf(Target target, Bundle bundle, Map<Long, Map<String, Object>> byBundle) {
+        try {
+            MetaTypeInformation information = metaTypeService.getMetaTypeInformation(bundle);
+            if (information == null) {
+                return;
             }
+            if (target.pid != null && contains(information.getPids(), target.pid)) {
+                addUsage(byBundle, bundle, METATYPE, target.pid, null);
+            }
+            // A factory instance is described by a factory definition, or by a plain one that a
+            // ManagedServiceFactory serves (the manager offers those as factories too).
+            if (target.factoryPid != null && (contains(information.getFactoryPids(), target.factoryPid)
+                    || contains(information.getPids(), target.factoryPid))) {
+                addUsage(byBundle, bundle, METATYPE, target.factoryPid, null);
+            }
+        } catch (RuntimeException e) {
+            LOGGER.debug("Unable to inspect metatype information for bundle {}", bundle.getSymbolicName(), e);
         }
     }
 
@@ -352,11 +357,11 @@ final class ConfigurationUsageLookup {
             created.put("symbolicName", bundle.getSymbolicName());
             created.put("name", bundleName(bundle));
             created.put("version", String.valueOf(bundle.getVersion()));
-            created.put("usages", new ArrayList<Map<String, Object>>());
+            created.put(USAGES, new ArrayList<Map<String, Object>>());
             return created;
         });
         @SuppressWarnings("unchecked")
-        List<Map<String, Object>> usages = (List<Map<String, Object>>) entry.get("usages");
+        List<Map<String, Object>> usages = (List<Map<String, Object>>) entry.get(USAGES);
         boolean known = usages.stream()
                 .anyMatch(usage -> kind.equals(usage.get("kind")) && String.valueOf(detail).equals(String.valueOf(usage.get("detail"))));
         if (known) {

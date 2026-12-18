@@ -88,6 +88,9 @@ jobs:
           echo "::error::Jahia never became reachable"
           exit 1
 
+      # With install scripts on purpose (Sonar githubactions:S6505, reviewed): cypress downloads its
+      # binary in its postinstall script, and the suite cannot run without it. This is Yarn 1, from the
+      # committed lockfile (--frozen-lockfile), so only the pinned packages' scripts run.
       - name: Install test dependencies
         working-directory: tests
         run: yarn install --frozen-lockfile

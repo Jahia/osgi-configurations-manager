@@ -9,6 +9,7 @@ import { useProperties } from './useProperties';
 import { configFileKind } from '../utils/configIdentity';
 import { errorText } from '../utils/errorText';
 import { expectedVisualFormattingFlag } from '../utils/managerSettings';
+import { jsonClone } from '../utils/jsonClone';
 
 /** An error marker of the raw editor, which blocks Save. */
 export interface ValidationError {
@@ -63,6 +64,18 @@ export const detectConfigStateFromRawContent = (content: string): 'MODULE' | 'MO
     return 'USER';
 };
 
+
+/**
+ * The text a tree of the visual editor is saved as: a .cfg file's rows as they are, a properties
+ * tree once prepared. Its values must already be encrypted.
+ */
+const serializeTree = async (tree: any): Promise<string> => {
+    const { prepareDataForSave, toCfgFormat } = await import('../utils/configUtils');
+    if (Array.isArray(tree)) {
+        return toCfgFormat(tree);
+    }
+    return toCfgFormat(await prepareDataForSave(tree));
+};
 
 /** How often, and how long, the page asks for the options after saving the manager's file. */
 const UI_CONFIG_WAIT_INTERVAL_MS = 1000;
@@ -158,7 +171,7 @@ export const useOsgiConfigs = () => {
         const generation = uiConfigWaitRef.current;
         for (let attempt = 0; attempt < UI_CONFIG_WAIT_ATTEMPTS; attempt++) {
             if (attempt > 0) {
-                await new Promise(resolve => window.setTimeout(resolve, UI_CONFIG_WAIT_INTERVAL_MS));
+                await new Promise(resolve => globalThis.setTimeout(resolve, UI_CONFIG_WAIT_INTERVAL_MS));
             }
             let uiConfig;
             try {
@@ -224,7 +237,7 @@ export const useOsgiConfigs = () => {
             if (data.data) {
                 setMetatypeInfo(data.data.metatype || null);
                 setSelectedFile(prev => {
-                    if (!prev || prev.name !== filename) {
+                    if (prev?.name !== filename) {
                         return prev;
                     }
 
@@ -261,7 +274,7 @@ export const useOsgiConfigs = () => {
                 warnAboutUndecryptedValues(parsed);
 
                 resetProperties(parsed);
-                setOriginalProperties(JSON.parse(JSON.stringify(parsed)));
+                setOriginalProperties(jsonClone(parsed));
 
                 // Note: rawContent is strictly what comes from file (Encrypted). 
                 // We do NOT update rawContent to match decrypted tree here, 
@@ -292,12 +305,10 @@ export const useOsgiConfigs = () => {
         const timer = setTimeout(() => {
             if (searchInContent) {
                 fetchFiles(searchTerm, true);
-            } else {
+            } else if (prevSearchInContent.current === true || files.length === 0) {
                 // If we just switched FROM deep search (true -> false), reload all files
                 // OR if we haven't loaded any files yet (initial load), fetch them.
-                if (prevSearchInContent.current === true || files.length === 0) {
-                    fetchFiles();
-                }
+                fetchFiles();
             }
             prevSearchInContent.current = searchInContent;
         }, 500);
@@ -380,67 +391,100 @@ export const useOsgiConfigs = () => {
     // circular dependency a direct self-reference would create inside useCallback.
     const handleSaveRef = useRef<((contentToSave?: string) => Promise<void>) | undefined>(undefined);
 
+    // A save refused for keys that cannot be saved: the editor shows them and focuses the first.
+    const reportKeyProblems = useCallback((faultyRows: number) => {
+        setShowKeyProblems(true);
+        setKeyProblemsFocusRequest(previous => previous + 1);
+        if (keyProblemsToastRef.current !== null) {
+            dismissToast(keyProblemsToastRef.current);
+        }
+        // Shortly after the editor moved the focus to the first faulty key: announced
+        // together, one cut the other off.
+        globalThis.setTimeout(() => {
+            keyProblemsToastRef.current = toastError(t('editor.validation.saveSummary', { count: faultyRows }));
+        }, 150);
+    }, [dismissToast, t, toastError]);
+
+    // What a save from the visual editor writes (CFG or Properties or YML), or null when a check
+    // refused it: a YAML file that does not parse, or keys that cannot be saved.
+    const visualSaveContent = useCallback(async (): Promise<string | null> => {
+        const isYml = Boolean(selectedFile) && configFileKind(selectedFile.name) === 'yml';
+        if (isYml && !isYamlValid) {
+            setModalConfig({
+                type: 'confirm',
+                severity: 'warning',
+                title: t('modal.error.title'),
+                message: t('modal.error.invalidYaml'),
+                cancelLabel: t('modal.close'),
+                confirmLabel: null
+            });
+            return null;
+        }
+
+        // 1. Keys that cannot be saved: blank, or given twice.
+        if (Array.isArray(properties)) {
+            const faultyRows = Object.keys(findKeyProblems(properties)).length;
+            if (faultyRows > 0) {
+                reportKeyProblems(faultyRows);
+                return null;
+            }
+        }
+
+        // 2. Encrypt Recursive (Decrypted-in-Memory Model)
+        // We must encrypt before generating the string content for saving
+        const propsToSave = await encryptRecursive(jsonClone(properties));
+
+        // 3. Convert to String Format
+        if (!Array.isArray(propsToSave) && isYml) {
+            // For YAML, we don't have a specific tree-to-yaml converter yet that handles our internal structure perfectly
+            // unless we rely on the rawContent text editor for YAML.
+            return rawContent;
+        }
+        return serializeTree(propsToSave);
+    }, [selectedFile, isYamlValid, properties, rawContent, t, reportKeyProblems, encryptRecursive]);
+
+    // After a save, what the file now holds is what changes are measured against.
+    const rebaselineAfterSave = useCallback(async (filename: string, finalContent: string) => {
+        if (isRawMode) {
+            setOriginalRawContent(finalContent);
+
+            const { parseCfgContent } = await import('../utils/configUtils');
+            if (configFileKind(filename) === 'cfg') {
+                const parsed = parseCfgContent(finalContent);
+                // Same shared traversal as the load path; these copies previously swallowed decryption
+                // errors entirely, so a refusal left the value unchanged with no trace at all.
+                await decryptTree(parsed, filename, e => console.error('Decryption failed', e));
+
+                resetProperties(parsed);
+                setOriginalProperties(jsonClone(parsed));
+            }
+
+        } else {
+            setOriginalProperties(jsonClone(properties));
+            setOriginalRawContent(finalContent || '');
+            setRawContent(finalContent || '');
+        }
+
+        const nextConfigState = detectConfigStateFromRawContent(finalContent || '');
+        setSelectedFile(previous => previous?.name === filename ? {
+            ...previous,
+            configState: nextConfigState
+        } : previous);
+        setFiles(previous => previous.map(file => file.name === filename ? {
+            ...file,
+            configState: nextConfigState
+        } : file));
+    }, [isRawMode, properties, resetProperties]);
+
     const handleSave = useCallback(async (contentToSave?: string) => {
         let finalContent = contentToSave;
 
         // If contentToSave is provided (e.g. from diff modal), use it directly.
         // Otherwise, calculate it from current state.
         if (finalContent === undefined) {
-            if (isRawMode) {
-                finalContent = rawContent;
-            } else {
-                if (selectedFile && configFileKind(selectedFile.name) === 'yml' && !isYamlValid) {
-                    setModalConfig({
-                        type: 'confirm',
-                        severity: 'warning',
-                        title: t('modal.error.title'),
-                        message: t('modal.error.invalidYaml'),
-                        cancelLabel: t('modal.close'),
-                        confirmLabel: null
-                    });
-                    return;
-                }
-
-                // Visual Mode Save (CFG or Properties or YML)
-                let propsToSave = properties;
-
-                // 1. Keys that cannot be saved: blank, or given twice.
-                if (Array.isArray(propsToSave)) {
-                    const faultyRows = Object.keys(findKeyProblems(propsToSave)).length;
-                    if (faultyRows > 0) {
-                        setShowKeyProblems(true);
-                        setKeyProblemsFocusRequest(previous => previous + 1);
-                        if (keyProblemsToastRef.current !== null) {
-                            dismissToast(keyProblemsToastRef.current);
-                        }
-                        // Shortly after the editor moved the focus to the first faulty key: announced
-                        // together, one cut the other off.
-                        window.setTimeout(() => {
-                            keyProblemsToastRef.current = toastError(t('editor.validation.saveSummary', { count: faultyRows }));
-                        }, 150);
-                        return;
-                    }
-                }
-
-                // 2. Encrypt Recursive (Decrypted-in-Memory Model)
-                // We must encrypt before generating the string content for saving
-                propsToSave = await encryptRecursive(JSON.parse(JSON.stringify(properties)));
-
-                // 3. Convert to String Format
-                if (Array.isArray(propsToSave)) {
-                    // For CFG Array
-                    const { toCfgFormat } = await import('../utils/configUtils');
-                    finalContent = toCfgFormat(propsToSave);
-                } else if (selectedFile && configFileKind(selectedFile.name) === 'yml') {
-                    // For YAML, we don't have a specific tree-to-yaml converter yet that handles our internal structure perfectly 
-                    // unless we rely on the rawContent text editor for YAML.
-                    finalContent = rawContent;
-                } else {
-                    // For standard properties tree
-                    const { prepareDataForSave, toCfgFormat } = await import('../utils/configUtils');
-                    const prepared = await prepareDataForSave(propsToSave);
-                    finalContent = toCfgFormat(prepared);
-                }
+            finalContent = isRawMode ? rawContent : await visualSaveContent();
+            if (finalContent === null) {
+                return;
             }
         }
 
@@ -481,35 +525,7 @@ export const useOsgiConfigs = () => {
             clearKeyProblems();
 
             // Update origins
-            if (isRawMode) {
-                setOriginalRawContent(finalContent);
-
-                const { parseCfgContent } = await import('../utils/configUtils');
-                if (configFileKind(selectedFile.name) === 'cfg') {
-                    const parsed = parseCfgContent(finalContent);
-                    // Same shared traversal as the load path; these copies previously swallowed decryption
-                    // errors entirely, so a refusal left the value unchanged with no trace at all.
-                    await decryptTree(parsed, selectedFile.name, e => console.error('Decryption failed', e));
-
-                    resetProperties(parsed);
-                    setOriginalProperties(JSON.parse(JSON.stringify(parsed)));
-                }
-
-            } else {
-                setOriginalProperties(JSON.parse(JSON.stringify(properties)));
-                setOriginalRawContent(finalContent || '');
-                setRawContent(finalContent || '');
-            }
-
-            const nextConfigState = detectConfigStateFromRawContent(finalContent || '');
-            setSelectedFile(previous => previous && previous.name === selectedFile.name ? {
-                ...previous,
-                configState: nextConfigState
-            } : previous);
-            setFiles(previous => previous.map(file => file.name === selectedFile.name ? {
-                ...file,
-                configState: nextConfigState
-            } : file));
+            await rebaselineAfterSave(selectedFile.name, finalContent);
 
             await fetchFiles();
             await fetchFileContent(selectedFile.name);
@@ -528,7 +544,7 @@ export const useOsgiConfigs = () => {
             savingRef.current = false;
             setIsSaving(false);
         }
-    }, [isRawMode, rawContent, selectedFile, isYamlValid, properties, originalRawContent, t, success, toastError, dismissToast, clearKeyProblems, resetProperties, encryptRecursive, fetchFiles, fetchFileContent, waitForVisualFormattingFlag]);
+    }, [isRawMode, rawContent, selectedFile, originalRawContent, t, success, toastError, clearKeyProblems, visualSaveContent, rebaselineAfterSave, fetchFiles, fetchFileContent, waitForVisualFormattingFlag]);
 
     handleSaveRef.current = handleSave;
 
@@ -599,30 +615,21 @@ export const useOsgiConfigs = () => {
 
             // Rebaseline if we were clean (ignore distinct parsing artifacts)
             if (wasClean) {
-                setOriginalProperties(JSON.parse(JSON.stringify(parsed)));
+                setOriginalProperties(jsonClone(parsed));
             }
 
         } else {
             // Switching TO Raw Mode
-            const { toCfgFormat, prepareDataForSave } = await import('../utils/configUtils');
-
             // Force Synchronization: Always regenerate rawContent from properties.
             // Previous optimization using isDeepEqual caused data loss scenarios (e.g. new files)
             // or state desync. It is safer to always serialize the current state.
 
             // 1. Encrypt properties
             // We clone properties to avoid mutating the Visual State
-            const propsToEnc = await encryptRecursive(JSON.parse(JSON.stringify(properties)));
+            const propsToEnc = await encryptRecursive(jsonClone(properties));
 
             // 2. Convert to String
-            let formatted = '';
-
-            if (Array.isArray(propsToEnc)) {
-                formatted = toCfgFormat(propsToEnc);
-            } else {
-                const prepared = await prepareDataForSave(propsToEnc);
-                formatted = toCfgFormat(prepared);
-            }
+            const formatted = await serializeTree(propsToEnc);
             if (loadChanged()) {
                 return;
             }
@@ -708,28 +715,28 @@ export const useOsgiConfigs = () => {
         });
     }, [addItem, t]);
 
+    // An error about what the closing prompt asked for, in a dialog of its own once it has closed.
+    const showErrorAfterPrompt = useCallback((msg: string) => {
+        setTimeout(() => {
+            setModalConfig({
+                type: 'confirm',
+                severity: 'warning',
+                title: t('modal.error.title'),
+                message: msg,
+                cancelLabel: t('modal.close'),
+                confirmLabel: null
+            });
+        }, 100);
+    }, [t]);
+
     const handleAddProperty = useCallback((path: (string | number)[]) => {
         setModalConfig({
             type: 'prompt',
             title: t('modal.addProp.title'),
             message: t('modal.addProp.message'),
-            onConfirm: (key) => {
-                const onError = (msg: string) => {
-                    setTimeout(() => {
-                        setModalConfig({
-                            type: 'confirm',
-                            severity: 'warning',
-                            title: t('modal.error.title'),
-                            message: msg,
-                            cancelLabel: t('modal.close'),
-                            confirmLabel: null
-                        });
-                    }, 100);
-                };
-                addProperty(path, key, onError);
-            }
+            onConfirm: (key) => addProperty(path, key, showErrorAfterPrompt)
         });
-    }, [addProperty, t]);
+    }, [addProperty, showErrorAfterPrompt, t]);
 
     // options.name: how the editor names the row (its key, or its kind and position); a comment was
     // named after the Add Comment button. options.returnFocus: where the focus goes once the dialog

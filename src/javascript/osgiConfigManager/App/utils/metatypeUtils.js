@@ -49,6 +49,12 @@ export const getLocalizedTypeLabel = (type, t) => {
     return t(`editor.metatype.suggestion.types.${type}`, {defaultValue: type});
 };
 
+// One option of a property, in the documentation: its value, and its label when that differs.
+const optionLine = option => {
+    const label = option.label && option.label !== option.value ? `: ${option.label}` : '';
+    return `- \`${option.value}\`${label}`;
+};
+
 export const buildPropertyDocumentation = (property, t, options = {}) => {
     const {includeHeader = true} = options;
     const sections = [];
@@ -56,9 +62,7 @@ export const buildPropertyDocumentation = (property, t, options = {}) => {
     if (includeHeader) {
         sections.push(`**${getPropertyLabel(property)}**`);
 
-        if (property?.id && property.name && property.name !== property.id) {
-            sections.push(`\`${property.id}\``);
-        } else if (property?.id) {
+        if (property?.id) {
             sections.push(`\`${property.id}\``);
         }
     }
@@ -85,7 +89,7 @@ export const buildPropertyDocumentation = (property, t, options = {}) => {
     if (Array.isArray(property?.options) && property.options.length > 0) {
         sections.push([
             `${t('editor.metatype.values')}:`,
-            ...property.options.map(option => `- \`${option.value}\`${option.label && option.label !== option.value ? `: ${option.label}` : ''}`)
+            ...property.options.map(optionLine)
         ].join('\n'));
     }
 
