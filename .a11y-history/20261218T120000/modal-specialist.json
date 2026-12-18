@@ -1,0 +1,191 @@
+{
+  "skill": "modal-specialist",
+  "scope": [
+    "/Users/dgigon/CodexProjects/osgi-configurations-manager-a11y/src/javascript/osgiConfigManager/App/components/DiffModal.tsx",
+    "/Users/dgigon/CodexProjects/osgi-configurations-manager-a11y/src/javascript/osgiConfigManager/App/components/CfgMetatypePropertyDialog.jsx",
+    "/Users/dgigon/CodexProjects/osgi-configurations-manager-a11y/src/javascript/osgiConfigManager/App/components/Dialogs.jsx",
+    "/Users/dgigon/CodexProjects/osgi-configurations-manager-a11y/src/javascript/osgiConfigManager/App/components/ArchiveDialogs.jsx",
+    "/Users/dgigon/CodexProjects/osgi-configurations-manager-a11y/src/javascript/osgiConfigManager/App/hooks/useDialogA11y.ts",
+    "/Users/dgigon/CodexProjects/osgi-configurations-manager-a11y/src/javascript/osgiConfigManager/App/hooks/useToast.tsx",
+    "node_modules/@jahia/moonstone 2.21.1 dist/index.js (Modal, ModalHeader, ModalBody, ModalFooter) + dist/scoped.css",
+    "node_modules/@floating-ui/react 0.27.20 (FloatingFocusManager, markOthers, useDismiss, FloatingOverlay)"
+  ],
+  "findings": [
+    {
+      "rule": "DLG-ROLE-001",
+      "wcag": "4.1.2 A",
+      "severity": "serious",
+      "location": "src/javascript/osgiConfigManager/App/components/Dialogs.jsx:449",
+      "summary": "role={isWarning ? 'alertdialog' : undefined} is spread after Floating UI's props, so every non-warning ModalDialog (prompt, create, info, confirm) loses role=\"dialog\" and has no role.",
+      "fix": "Only pass role when it is set: role={isWarning ? 'alertdialog' : 'dialog'} (or spread {...(isWarning && {role: 'alertdialog'})}). Add a Jest test with getByRole('dialog') for a non-warning config; the existing test checks only alertdialog. In the migrated DiffModal and picker, never pass role={undefined} (or any other prop as undefined) to Modal, because Moonstone spreads props last.",
+      "evidence": "Checked in Jest/jsdom with Moonstone 2.21.1: <Modal isOpen role={undefined}> renders role=null and <Modal isOpen> renders role=dialog. ModalDialog with config {type:'info'} renders role=null. Moonstone renders: {'aria-labelledby', 'aria-modal', ...getFloatingProps(), id, ...rest}.",
+      "component": "ModalDialog"
+    },
+    {
+      "rule": "DLG-FOCUS-RETURN-001",
+      "wcag": "2.4.3 A",
+      "severity": "moderate",
+      "location": "src/javascript/osgiConfigManager/App/components/Dialogs.jsx:189-202",
+      "summary": "The confirmed returnFocus resolver (row delete → next row) never runs, because Floating UI has already put the focus back on the opener in a microtask. The rAF guard only acts when the focus is on <body>.",
+      "fix": "In the rAF, apply resolveTarget() when the focus is on <body> or is still on the opener (activeElement === opener). Keep the <body>-only guard for the plain opener fallback. Add an integration test: open a delete confirmation from a button, confirm, and assert that the focus lands on the resolver target.",
+      "evidence": "Checked in jsdom: a warning confirm opened from #opener with returnFocus: () => #target leaves the focus on #opener after Confirm, not on #target. CfgEditor.jsx:717 relies on this resolver; its test only calls options.returnFocus() directly.",
+      "component": "ModalDialog"
+    },
+    {
+      "rule": "MIG-INITFOCUS-001",
+      "wcag": "2.4.3 A",
+      "severity": "serious",
+      "location": "src/javascript/osgiConfigManager/App/components/DiffModal.tsx:146-179",
+      "summary": "After migration, data-autofocus is ignored. Moonstone does not pass initialFocus through, so Floating UI focuses the first tabbable: 'Show secrets' (one Enter away from revealing secrets) or Close, not the changes region.",
+      "fix": "Put the focusable changes region (role=region, tabIndex=0) first in the DOM inside the Modal. Render the secrets toggle and Close after the body or footer, and draw them in the header visually (as Dialogs.jsx does for its X). If autoFocus is used instead, see MIG-RETURN-001. Do not keep data-autofocus: it is a useDialogA11y convention only.",
+      "evidence": "Moonstone Modal renders <FloatingFocusManager context={c}> with no props, so initialFocus=0 means tabbable[0]. The current header DOM order is title, toggle (if hasSecrets), Close.",
+      "component": "DiffModal"
+    },
+    {
+      "rule": "MIG-INITFOCUS-002",
+      "wcag": "2.4.3 A",
+      "severity": "moderate",
+      "location": "src/javascript/osgiConfigManager/App/components/CfgMetatypePropertyDialog.jsx:120-134",
+      "summary": "After migration, the dialog opens on the header Close button, the first tabbable, instead of the search field marked data-autofocus.",
+      "fix": "Make the search Input the first tabbable in the DOM: move Close after the footer and position it top-right, as Dialogs.jsx does, or make Cancel the only close control. Do not use autoFocus unless an opener is captured at render time (MIG-RETURN-001).",
+      "evidence": "Header DOM order: h2, description, Close <Button>, then the body's <Input data-autofocus>.",
+      "component": "CfgMetatypePropertyDialog"
+    },
+    {
+      "rule": "MIG-RETURN-001",
+      "wcag": "2.4.3 A",
+      "severity": "moderate",
+      "location": "src/javascript/osgiConfigManager/App/components/ArchiveDialogs.jsx:611",
+      "summary": "An autoFocus field inside a Moonstone Modal is focused before FloatingFocusManager records the previously focused element, so Floating UI records the field and sends the focus to <body> on close. This is why the existing workarounds are needed.",
+      "fix": "In migrated dialogs, either avoid autoFocus and rely on DOM order (Floating UI then returns the focus to the opener, including on Escape and outside press), or keep a render-time opener capture like useReturnFocus that also runs on Escape and outside press. Correct the workaround comments: Moonstone itself returns the focus; autoFocus defeats it.",
+      "evidence": "Checked in jsdom with Moonstone 2.21.1: with no autoFocus, the focus returns to the opener after close; with <input autoFocus>, it ends on BODY. Same pattern at Dialogs.jsx:477 and :538.",
+      "component": "Moonstone Modal"
+    },
+    {
+      "rule": "MIG-NAME-001",
+      "wcag": "4.1.2 A",
+      "severity": "serious",
+      "location": "src/javascript/osgiConfigManager/App/components/DiffModal.tsx:98",
+      "summary": "Moonstone defaults aria-labelledby to the dialog's own id, which names the dialog with its whole content. For DiffModal that would be the entire diff, secrets included when shown.",
+      "fix": "Keep passing aria-labelledby={titleId}, pointing at the title element, to both migrated Modals. Keep aria-describedby={descriptionId} on the picker (short plain text). Add no aria-describedby on DiffModal: its body is structured diff content.",
+      "evidence": "Moonstone: 'aria-labelledby': `moonstone-modal_${d}`, ..., id: `moonstone-modal_${d}`.",
+      "component": "DiffModal, CfgMetatypePropertyDialog"
+    },
+    {
+      "rule": "MIG-REFLOW-001",
+      "wcag": "1.4.10 AA",
+      "severity": "serious",
+      "confidence": "medium",
+      "location": "src/javascript/osgiConfigManager/App/components/Dialogs.jsx:441",
+      "summary": "The Moonstone modal has a fixed width (450/600px, no max-width) and position:inherit, which makes it fixed inside FloatingOverlay, and ModalBody has overflow-x:hidden. At 320 CSS px its right side (X, footer edge) is clipped and cannot be scrolled to.",
+      "fix": "Pass a style or className on Modal: width: min(<size>, calc(100vw - 32px)), maxHeight: calc(100vh - 32px), position: relative, so the overlay (overflow:auto) can scroll it. DiffModal: width min(900px, calc(100vw - 32px)). Verify at 1280×1024 / 400% (320×256): every control is visible and reachable. ArchiveDialogs.jsx:102 has the same issue.",
+      "evidence": "scoped.css: .moonstone-modal{position:inherit;max-height:80vh} .moonstone-modal_medium{width:450px} _large{width:600px} .moonstone-modalBody{overflow:hidden auto}; the FloatingOverlay inline style is position:fixed;overflow:auto. The current DiffModal and picker use maxWidth 100% / calc(100vw - 40px).",
+      "component": "Moonstone Modal"
+    },
+    {
+      "rule": "MIG-SCROLL-001",
+      "wcag": "2.1.1 A",
+      "severity": "moderate",
+      "location": "src/javascript/osgiConfigManager/App/components/DiffModal.tsx:171-191",
+      "summary": "ModalBody scrolls (overflow:auto) but cannot be focused. If the migration drops the changes region's own maxHeight, a long diff with no focusable content becomes the body's scroll and cannot be scrolled from the keyboard.",
+      "fix": "Keep exactly one scroll container for the diff: the focusable, named region (role=region, aria-label, tabIndex=0). Size it so ModalBody does not also scroll. Or give ModalBody tabIndex=0, role=region and a label. Avoid nested scroll areas at 400% zoom.",
+      "evidence": "The diff contains no focusable elements, and .moonstone-modalBody has overflow:hidden auto and flex:1.",
+      "component": "DiffModal"
+    },
+    {
+      "rule": "MIG-TOAST-001",
+      "wcag": "n/a",
+      "severity": "moderate",
+      "confidence": "medium",
+      "location": "src/javascript/osgiConfigManager/App/hooks/useToast.tsx:70-76",
+      "summary": "The toast stack (z-index 10000) paints above Moonstone's overlay (no z-index), unlike the hand-built dialogs (z-index 100000). A press on a toast's X counts as an outside press and closes the modal, and a stack present at open is aria-hidden but still clickable.",
+      "fix": "Decide this explicitly before migrating. Either keep toasts under the dialog (raise the modal overlay above 10000 through a module-scoped rule, or lower the stack while [aria-modal] is open), or make toast presses non-dismissing. Keep explicit aria-live on both live regions: Floating UI's markOthers spares only [aria-live], [role=status] and output.",
+      "evidence": "useDismiss(c, {outsidePressEvent:'mousedown'}). The toast host sits inside the app root, which holds the data-floating-ui-inert markers, so the third-party exemption does not apply.",
+      "component": "ToastProvider"
+    },
+    {
+      "rule": "DLG-INERT-001",
+      "wcag": "4.1.3 AA",
+      "severity": "moderate",
+      "location": "src/javascript/osgiConfigManager/App/hooks/useDialogA11y.ts:29-36",
+      "summary": "For a dialog portaled to <body> (CfgMetatypePropertyDialog), makeOutsideInert makes the whole app root inert, toast live regions included. The exemption only tests the sibling itself, not its descendants, so toasts raised while the picker is open are silent.",
+      "fix": "If the hook stays for any dialog, do not inert a sibling that contains a live region: recurse into it and inert its other children instead. Migrating to Moonstone removes this, because markOthers keeps [aria-live] and [role=status] and their ancestors exposed.",
+      "evidence": "CfgMetatypePropertyDialog.jsx:74/284 portals to document.body. The walk is node = dialog → parent = body, so every body child except the dialog gets inert, and the toast host (data-live-host) is nested inside one of them.",
+      "component": "useDialogA11y"
+    },
+    {
+      "rule": "DLG-CLOSE-OVERLAP-001",
+      "wcag": "1.4.10 AA",
+      "severity": "moderate",
+      "confidence": "medium",
+      "location": "src/javascript/osgiConfigManager/App/components/Dialogs.jsx:71-76",
+      "summary": "The absolutely positioned X (top/right 16px) has no space reserved in ModalHeader, so long titles (file names, PIDs) and the wrapped titles at 400% run under the button and are hidden.",
+      "fix": "Give ModalHeader a paddingRight of at least the button width plus spacing (about 48px), or lay the header out as a flex row with the X in normal flow and placed last in the DOM. Apply the same fix to ArchiveDialogs.jsx:35 and :116-124, and to the migrated DiffModal, whose title includes the file name.",
+      "evidence": "CLOSE_BUTTON_STYLE = {position:'absolute', top:'var(--spacing-medium)', right:'var(--spacing-medium)', zIndex:1}; .moonstone-modalHeader{padding:var(--moon-spacing-medium)}",
+      "component": "ModalDialog, DialogFrame"
+    },
+    {
+      "rule": "DLG-TARGET-001",
+      "wcag": "2.5.8 AA",
+      "severity": "minor",
+      "confidence": "medium",
+      "location": "src/javascript/osgiConfigManager/App/components/Dialogs.jsx:800-806",
+      "summary": "The Close X uses Moonstone size=\"small\", which is a 16×16 px icon button. It passes 2.5.8 only through the spacing exception and fails it if anything comes within 4 px.",
+      "fix": "Use the default size (24×24), as DiffModal and the picker do today. Do not copy size=\"small\" into the migrated dialogs. Same at ArchiveDialogs.jsx:123.",
+      "evidence": "scoped.css: .moonstone-icon-button.moonstone-button_small{width:16px} .moonstone-button_small{height:16px}",
+      "component": "ModalDialog, DialogFrame"
+    },
+    {
+      "rule": "DLG-FOOTER-ORDER-001",
+      "wcag": "2.4.3 A",
+      "severity": "minor",
+      "confidence": "medium",
+      "location": "src/javascript/osgiConfigManager/App/components/Dialogs.jsx:754",
+      "summary": "ModalFooter is flex row-reverse, so Tab moves through the footer buttons right to left, against the visual order. Moving DiffModal's DOM order (Cancel, Save) into it would also flip its current visual order.",
+      "fix": "Pass style={{flexDirection:'row', justifyContent:'flex-end'}} to ModalFooter and keep the DOM order the same as the visual order (Cancel, Save). Apply it to every dialog for consistency (3.2.4), including ArchiveDialogs.jsx:120.",
+      "evidence": "Moonstone ModalFooter has className flexRow_reverse. The DiffModal footer is currently justifyContent:flex-end, with Cancel then Save in both DOM and visual order.",
+      "component": "ModalFooter"
+    },
+    {
+      "rule": "MIG-HEADING-001",
+      "wcag": "1.3.1 A",
+      "severity": "minor",
+      "location": "src/javascript/osgiConfigManager/App/components/DiffModal.tsx:143",
+      "summary": "Moonstone's ModalHeader renders its title as an h4. Migrating through it would drop DiffModal's and the picker's h2 titles to h4, skipping levels, and the picker's h3 'custom property' subsection would then rank above its dialog title.",
+      "fix": "Keep the dialog title as an h2, either with your own header markup or ModalHeader title={<Typography component=\"h2\"…>}, and keep the picker's h3 subsection below it. If you prefer, align Dialogs.jsx and ArchiveDialogs.jsx to h2 too.",
+      "evidence": "CE (ModalHeader): B(I, {variant:'heading', weight:'bold', component:'h4', children: title})",
+      "component": "ModalHeader"
+    },
+    {
+      "rule": "DLG-STATUS-001",
+      "wcag": "4.1.3 AA",
+      "severity": "minor",
+      "location": "src/javascript/osgiConfigManager/App/components/CfgMetatypePropertyDialog.jsx:158-160",
+      "summary": "The match count role=status is updated on every keystroke, so screen readers announce a count per character. Dialogs.jsx and ArchiveDialogs.jsx wait 400 ms after the last change.",
+      "fix": "Settle the count text before it reaches the live region (reuse the useSettledText pattern from ArchiveDialogs.jsx:78, 400 ms), and keep the region mounted and empty until the user types.",
+      "evidence": "<div role=\"status\" …>{t('editor.metatype.cfgPicker.count', {count: filteredProperties.length})}</div>",
+      "component": "CfgMetatypePropertyDialog"
+    }
+  ],
+  "passed": [
+    "Escape closes both hand-built dialogs (useDialogA11y, capture-phase listener) and every Moonstone dialog (useDismiss escapeKey); focus then returns to the opener",
+    "Focus trap: useDialogA11y wraps Tab and Shift+Tab, and Moonstone's FloatingFocusManager (modal, focus guards) keeps Tab inside",
+    "Background exposure: the hand-built dialogs set role=dialog with aria-modal=true and inert on outside content. Moonstone sets aria-modal plus aria-hidden on others through markOthers, with focus guards and an overlay blocking pointer input",
+    "Both hand-built dialogs are named by a visible title (aria-labelledby → h2); the picker is described by a short plain-text description",
+    "Destructive ModalDialog confirmations are alertdialog and open on Cancel, the least destructive action (first tabbable in the footer DOM)",
+    "The DiffModal and picker close buttons are real <button>s named 'Close', at default size 24×24",
+    "DiffModal and picker reflow: overlay overflowY auto / Paper maxWidth 100% and maxHeight with overflow auto",
+    "Toast live regions carry explicit aria-live, so Floating UI's markOthers keeps them exposed while a Moonstone dialog is open",
+    "Decorative icons in toasts are aria-hidden; diff markers are aria-hidden, and their spoken equivalents are visually hidden",
+    "The picker moves focus to the new row's value after a pick (CfgEditor.focusEntryValue, 100 ms), which survives Floating UI's microtask return to the opener"
+  ],
+  "notes": [
+    "@jahia/moonstone is a shared singleton through Module Federation (getModuleFederationConfig), so the runtime Modal is whichever Moonstone Jahia serves, not node_modules 2.21.1. The oldest supported Jahia is 8.2.2.3, and the code already notes that the served Paper does not forward refs. Re-check role, aria-labelledby override, focus return and CSS (fixed widths, position:inherit) on the oldest supported Jahia and on the current one before relying on any finding above.",
+    "Behaviour checks ran in Jest/jsdom with temporary tests in the scratchpad (/private/tmp/claude-502/s/718633027954/scratchpad/roletest); no project file was changed. Layout findings (MIG-REFLOW-001, DLG-CLOSE-OVERLAP-001, MIG-TOAST-001 stacking) come from reading the CSS and are not rendered: confirm them in a browser at 320×256 CSS px.",
+    "Migration checklist for DiffModal and the picker: (1) aria-labelledby={titleId} and no role={undefined}; (2) DOM order so the first tabbable is the intended start: the changes region, or the search field; (3) no autoFocus or data-autofocus, or else a render-time opener capture; (4) a width/maxWidth/position override for reflow; (5) a single focusable scroll region for the diff; (6) Close at default size, with header space reserved; (7) the footer direction override; (8) an h2 title; (9) a decision on toasts versus the overlay; (10) DiffModal's secrets reset on each open and its masking (utils/secretMask) unchanged.",
+    "Moonstone's useDismiss closes on any mousedown outside the panel, including one that starts a text selection on the overlay. DiffModal and the picker also close on a backdrop click today, so behaviour stays the same. If closing must not lose work (the picker's typed query), consider it, but this is not a WCAG requirement.",
+    "In the current hand-built dialogs, role=dialog sits on the full-viewport backdrop rather than on the visible panel, so assistive-technology focus highlights the whole screen. The migration fixes this, as Moonstone puts the role on the panel.",
+    "Floating UI uses aria-hidden rather than inert (outsideElementsInert is false). Any Jahia chrome with a positive z-index would paint above the overlay and stay clickable, and a click there closes the modal. Check this in the real admin shell.",
+    "useDialogA11y can be deleted once both dialogs are migrated: nothing else imports it."
+  ]
+}

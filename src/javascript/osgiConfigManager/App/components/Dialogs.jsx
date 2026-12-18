@@ -3,16 +3,12 @@ import {
     Typography,
     Button,
     Input,
-    Close,
-    Modal,
-    ModalBody,
-    ModalFooter,
-    ModalHeader,
     Tab,
     TabItem
 } from '@jahia/moonstone';
 import {useTranslation} from 'react-i18next';
 import {VISUALLY_HIDDEN_STYLE} from './AppChrome';
+import {ModuleModal, useReturnFocus} from './ModuleModal';
 
 const BODY_STACK_STYLE = {
     display: 'flex',
@@ -65,14 +61,6 @@ const FACTORY_DETAILS_STYLE = {
     display: 'flex',
     flexDirection: 'column',
     gap: 'var(--spacing-medium)'
-};
-
-// Rendered after the footer (see the Modal below), so absolutely placed over the header.
-const CLOSE_BUTTON_STYLE = {
-    position: 'absolute',
-    top: 'var(--spacing-medium)',
-    right: 'var(--spacing-medium)',
-    zIndex: 1
 };
 
 // danger_dark, as danger was 3.68:1 (WCAG 1.4.3).
@@ -167,40 +155,11 @@ export const ModalDialog = ({config, onClose}) => {
     const configRef = React.useRef(config);
     configRef.current = config;
 
-    // Moonstone's Modal gave the focus to <body> on close, Escape included (WCAG 2.4.3). The opener is
-    // read while rendering, before the Modal's own effects move the focus into it, and kept across a
-    // dialog that replaces another one (Overwrite -> Rename).
-    const returnFocusRef = React.useRef(null);
-    if (config && !returnFocusRef.current && typeof document !== 'undefined') {
-        returnFocusRef.current = document.activeElement;
-    }
-    // Set when the dialog is confirmed with a returnFocus: a row delete sends the focus to the row
-    // that remains, where the opener now belongs to another row. Cancel keeps the opener.
-    const confirmedReturnFocusRef = React.useRef(null);
+    // The focus goes back to the opener on close, or, after a confirmation with a returnFocus, to
+    // the element it names: a row delete sends the focus to the row that remains, where the opener
+    // now belongs to another row. Cancel keeps the opener. See useReturnFocus.
     const isOpen = Boolean(config);
-    React.useEffect(() => {
-        if (isOpen) {
-            return;
-        }
-        const opener = returnFocusRef.current;
-        returnFocusRef.current = null;
-        const resolveTarget = confirmedReturnFocusRef.current;
-        confirmedReturnFocusRef.current = null;
-        // On the next frame: closed by Enter in a field, the same key press would otherwise
-        // activate the opener once it has the focus, and open the dialog again. Only if nothing
-        // else took the focus meanwhile (the file list, after a deletion).
-        window.requestAnimationFrame(() => {
-            const target = resolveTarget?.();
-            if (target && (!document.activeElement || document.activeElement === document.body)) {
-                target.focus();
-                return;
-            }
-            if (opener && opener !== document.body && opener.isConnected && typeof opener.focus === 'function'
-                && (!document.activeElement || document.activeElement === document.body)) {
-                opener.focus();
-            }
-        });
-    }, [isOpen]);
+    const returnFocus = useReturnFocus(isOpen);
     const metatypeGroupLabelId = React.useId();
     const titleId = React.useId();
     const messageId = React.useId();
@@ -420,7 +379,7 @@ export const ModalDialog = ({config, onClose}) => {
             return;
         }
 
-        confirmedReturnFocusRef.current = config.returnFocus || null;
+        returnFocus.setResolveTarget(config.returnFocus || null);
         onClose();
 
         if (!config.onConfirm) {
@@ -438,31 +397,62 @@ export const ModalDialog = ({config, onClose}) => {
     };
 
     return (
-        <Modal
-            data-cy="modal-dialog"
-            // Moonstone points aria-labelledby at the dialog itself, which named it with its whole
-            // content (every option of the Create list included): name it by its title, and
-            // describe it by its message (WCAG 4.1.2).
-            aria-labelledby={titleId}
-            aria-describedby={showModalMessage ? messageId : undefined}
+        <ModuleModal
+            dataCy="modal-dialog"
+            closeDataCy="modal-close-button"
+            title={config.title}
+            titleId={titleId}
+            // Described by its message (WCAG 4.1.2).
+            description={showModalMessage ? config.message : null}
+            descriptionId={messageId}
             // A destructive confirmation interrupts: alertdialog, not dialog (WCAG 4.1.2).
-            role={isWarning ? 'alertdialog' : undefined}
-            isOpen
-            size={isCreateConfig ? 'large' : 'medium'}
-            onOpenChange={isOpen => {
-                if (!isOpen) {
-                    onClose();
-                }
-            }}
+            role={isWarning ? 'alertdialog' : 'dialog'}
+            width={isCreateConfig ? 600 : 450}
+            onClose={onClose}
+            footer={(
+                <>
+                    {config.cancelLabel !== null && (
+                        <div data-cy="modal-cancel-button">
+                            <Button
+                                color={config.confirmLabel === null ? 'accent' : 'default'}
+                                label={config.cancelLabel || t('modal.cancel')}
+                                size="big"
+                                variant={config.confirmLabel === null ? 'default' : 'ghost'}
+                                onClick={onClose}
+                            />
+                        </div>
+                    )}
+                    {/* The import conflict's Rename: the dialog had stopped drawing this third choice. */}
+                    {config.otherLabel && config.onOther && (
+                        <div data-cy="modal-other-button">
+                            <Button
+                                label={config.otherLabel}
+                                size="big"
+                                variant="outlined"
+                                onClick={() => {
+                                    onClose();
+                                    config.onOther();
+                                }}
+                            />
+                        </div>
+                    )}
+                    {config.confirmLabel !== null && (
+                        <div data-cy="modal-confirm-button">
+                            {/* While the action runs, aria-disabled rather than disabled: a disabled button
+                                would drop the focus to <body>. */}
+                            <Button
+                                color={isWarning ? 'danger' : 'accent'}
+                                isDisabled={isConfirmDisabled}
+                                aria-disabled={isSubmitting || undefined}
+                                label={config.confirmLabel || t('modal.ok')}
+                                size="big"
+                                onClick={handleConfirm}
+                            />
+                        </div>
+                    )}
+                </>
+            )}
         >
-            <>
-                <div style={{position: 'relative'}}>
-                    <ModalHeader title={<span id={titleId}>{config.title}</span>}>
-                        {showModalMessage ? <span id={messageId}>{config.message}</span> : null}
-                    </ModalHeader>
-                </div>
-
-                <ModalBody>
                     <div style={BODY_STACK_STYLE}>
                         {hasPromptInput && (
                             <div style={SECTION_STYLE}>
@@ -488,11 +478,15 @@ export const ModalDialog = ({config, onClose}) => {
                                         }
                                     }}
                                 />
-                                {hasFieldError('filename') && (
-                                    <Typography id={promptErrorId} data-cy="modal-prompt-error" variant="caption" style={FIELD_ERROR_STYLE}>
-                                        {submitError.message}
-                                    </Typography>
-                                )}
+                                {/* Mounted before its text: Enter in the field left the focus where it was, so the
+                                    error was shown but not said (WCAG 4.1.3). */}
+                                <div role="alert">
+                                    {hasFieldError('filename') && (
+                                        <Typography id={promptErrorId} data-cy="modal-prompt-error" variant="caption" style={FIELD_ERROR_STYLE}>
+                                            {submitError.message}
+                                        </Typography>
+                                    )}
+                                </div>
                             </div>
                         )}
 
@@ -550,11 +544,15 @@ export const ModalDialog = ({config, onClose}) => {
                                             }}
                                             placeholder={t('modal.create.manualPlaceholder')}
                                         />
-                                        {hasFieldError('filename') && (
-                                            <Typography id={manualErrorId} data-cy="modal-create-manual-error" variant="caption" style={FIELD_ERROR_STYLE}>
-                                                {submitError.message}
-                                            </Typography>
-                                        )}
+                                        {/* Mounted before its text: Enter in the field left the focus where it was, so the
+                                            error was shown but not said (WCAG 4.1.3). */}
+                                        <div role="alert">
+                                            {hasFieldError('filename') && (
+                                                <Typography id={manualErrorId} data-cy="modal-create-manual-error" variant="caption" style={FIELD_ERROR_STYLE}>
+                                                    {submitError.message}
+                                                </Typography>
+                                            )}
+                                        </div>
                                     </div>
                                 )}
 
@@ -749,63 +747,6 @@ export const ModalDialog = ({config, onClose}) => {
                             </Typography>
                         )}
                     </div>
-                </ModalBody>
-
-                <ModalFooter>
-                    {config.cancelLabel !== null && (
-                        <div data-cy="modal-cancel-button">
-                            <Button
-                                color={config.confirmLabel === null ? 'accent' : 'default'}
-                                label={config.cancelLabel || t('modal.cancel')}
-                                size="big"
-                                variant={config.confirmLabel === null ? 'default' : 'ghost'}
-                                onClick={onClose}
-                            />
-                        </div>
-                    )}
-                    {/* The import conflict's Rename: the dialog had stopped drawing this third choice. */}
-                    {config.otherLabel && config.onOther && (
-                        <div data-cy="modal-other-button">
-                            <Button
-                                label={config.otherLabel}
-                                size="big"
-                                variant="outlined"
-                                onClick={() => {
-                                    onClose();
-                                    config.onOther();
-                                }}
-                            />
-                        </div>
-                    )}
-                    {config.confirmLabel !== null && (
-                        <div data-cy="modal-confirm-button">
-                            {/* While the action runs, aria-disabled rather than disabled: a disabled button
-                                would drop the focus to <body>. */}
-                            <Button
-                                color={isWarning ? 'danger' : 'accent'}
-                                isDisabled={isConfirmDisabled}
-                                aria-disabled={isSubmitting || undefined}
-                                label={config.confirmLabel || t('modal.ok')}
-                                size="big"
-                                onClick={handleConfirm}
-                            />
-                        </div>
-                    )}
-                </ModalFooter>
-
-                {/* Last in the DOM, still drawn top right: the dialog gives the focus to its first
-                    control, which was this X, so a confirmation opened on Close rather than on Cancel
-                    (WCAG 2.4.3). Named Close, as Cancel is the footer's (WCAG 2.4.6, 3.2.4). */}
-                <div style={CLOSE_BUTTON_STYLE} data-cy="modal-close-button">
-                    <Button
-                        aria-label={t('modal.close')}
-                        icon={<Close/>}
-                        size="small"
-                        variant="ghost"
-                        onClick={onClose}
-                    />
-                </div>
-            </>
-        </Modal>
+        </ModuleModal>
     );
 };

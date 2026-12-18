@@ -1,0 +1,156 @@
+{
+  "skill": "aria-specialist",
+  "scope": [
+    "/Users/dgigon/CodexProjects/osgi-configurations-manager-a11y/src/javascript/osgiConfigManager/App/components/DiffModal.tsx",
+    "/Users/dgigon/CodexProjects/osgi-configurations-manager-a11y/src/javascript/osgiConfigManager/App/components/CfgMetatypePropertyDialog.jsx",
+    "/Users/dgigon/CodexProjects/osgi-configurations-manager-a11y/src/javascript/osgiConfigManager/App/components/Dialogs.jsx",
+    "/Users/dgigon/CodexProjects/osgi-configurations-manager-a11y/src/javascript/osgiConfigManager/App/components/ArchiveDialogs.jsx",
+    "/Users/dgigon/CodexProjects/osgi-configurations-manager-a11y/node_modules/@jahia/moonstone/dist/index.js:10662-10718 (Modal, ModalHeader, Moonstone 2.21.1)",
+    "/Users/dgigon/CodexProjects/osgi-configurations-manager-a11y/node_modules/@jahia/moonstone/dist/index.js:2687,2850,3209,3583 (Floating UI markOthers, FloatingFocusManager, useDismiss, useRole)",
+    "/Users/dgigon/CodexProjects/osgi-configurations-manager-a11y/src/javascript/osgiConfigManager/App/hooks/useDialogA11y.ts"
+  ],
+  "findings": [
+    {
+      "rule": "MIG-DIALOG-NAME-DIFF",
+      "wcag": "4.1.2 A",
+      "severity": "serious",
+      "location": "src/javascript/osgiConfigManager/App/components/DiffModal.tsx:96-98,143",
+      "summary": "Migrated as-is, Moonstone's Modal points aria-labelledby at its own id, so the dialog's name becomes its whole content: a screen reader user hears the full diff text as the name when it opens.",
+      "fix": "<Modal aria-labelledby={titleId} isOpen size=\"large\" onOpenChange={o => { if (!o) onClose(); }}> with <ModalHeader title={<span id={titleId}>{t('modal.diff.title', {name: filename})}</span>}/>. Keep the default role (dialog, from useRole; not alertdialog: a review is not an interruption). Do not set role or aria-modal yourself; Modal already sets aria-modal=\"true\". No aria-describedby: describing the dialog by the diff would read it all.",
+      "evidence": "Moonstone: \"aria-labelledby\": `moonstone-modal_${d}`, ...u(), id: `moonstone-modal_${d}`, ...a  (props spread last, so they override)"
+    },
+    {
+      "rule": "MIG-DIALOG-NAME-PICKER",
+      "wcag": "4.1.2 A",
+      "severity": "serious",
+      "location": "src/javascript/osgiConfigManager/App/components/CfgMetatypePropertyDialog.jsx:80-83,116-117",
+      "summary": "Migrated as-is, the picker's name becomes its whole content (every Metatype option, type, default and description), read in full before the user can type.",
+      "fix": "<Modal aria-labelledby={titleId} aria-describedby={descriptionId} ...> with <ModalHeader title={<span id={titleId}>{t('editor.metatype.cfgPicker.title')}</span>}><span id={descriptionId}>{t('editor.metatype.cfgPicker.description')}</span></ModalHeader>, the pattern ModalDialog uses in Dialogs.jsx:441-461. Default role dialog.",
+      "evidence": "role=\"dialog\" aria-modal=\"true\" aria-labelledby={titleId} aria-describedby={descriptionId} on a hand-made overlay div"
+    },
+    {
+      "rule": "MIG-INITIAL-FOCUS-DIFF",
+      "wcag": "2.4.3 A",
+      "severity": "serious",
+      "location": "src/javascript/osgiConfigManager/App/components/DiffModal.tsx:146-165,171-179",
+      "summary": "Moonstone's Modal exposes no initialFocus and ignores data-autofocus; FloatingFocusManager focuses the first tabbable, i.e. 'Show secrets' (one Enter from revealing them), or Close, undoing the existing 2.4.3 fix.",
+      "fix": "Order the DOM so the changes region (tabIndex=0) is the first tabbable: render the Close button last, absolutely placed top right (CLOSE_BUTTON_STYLE pattern of Dialogs.jsx:796-808 / ArchiveDialogs.jsx:121-124), and move the secrets toggle after the region (e.g. into ModalFooter or just below the region). Alternatively focus the region after the Modal's own effects (useFocusAfterRender pattern of ArchiveDialogs.jsx:63-72). Verify in the browser that focus lands on the region.",
+      "evidence": "data-autofocus on the region; header DOM order: title, secrets toggle, Close button; Moonstone FloatingFocusManager initialFocus = 0"
+    },
+    {
+      "rule": "MIG-INITIAL-FOCUS-PICKER",
+      "wcag": "2.4.3 A",
+      "severity": "moderate",
+      "location": "src/javascript/osgiConfigManager/App/components/CfgMetatypePropertyDialog.jsx:120-127,131-134",
+      "summary": "data-autofocus on the search field is ignored by the Moonstone Modal; with the Close button in the header the dialog opens on Close instead of the search field.",
+      "fix": "Render the Close button last in the DOM (absolutely positioned top right, aria-label={t('modal.close')}), so the search Input is the first tabbable and receives the initial focus; drop data-autofocus.",
+      "evidence": "<Button data-cy=\"cfg-metatype-property-close\" ... /> precedes <Input data-autofocus .../>"
+    },
+    {
+      "rule": "MIG-DOUBLE-DIALOG-MANAGER",
+      "wcag": "2.4.3 A",
+      "severity": "moderate",
+      "confidence": "medium",
+      "location": "src/javascript/osgiConfigManager/App/components/DiffModal.tsx:70; CfgMetatypePropertyDialog.jsx:42",
+      "summary": "Keeping useDialogA11y on a Moonstone Modal doubles focus trap, inert/aria-hidden and Escape handling (useDismiss and the hook both close, so onClose may run twice), while Moonstone alone sends focus to <body> on close.",
+      "fix": "Remove useDialogA11y and the ref from both dialogs; let Modal (FloatingFocusManager + useDismiss) trap focus and handle Escape/outside press via onOpenChange; add the useReturnFocus(isOpen) hook of ArchiveDialogs.jsx:43-61 (or ModalDialog's returnFocusRef) so focus goes back to the Save / Add property button. Also drop createPortal: Modal renders in FloatingPortal.",
+      "evidence": "const dialogRef = useDialogA11y(isOpen, onClose); comments in Dialogs.jsx:170 and ArchiveDialogs.jsx:39: 'Moonstone's Modal gave the focus to <body> on close'"
+    },
+    {
+      "rule": "HEADING-ORDER-PICKER",
+      "wcag": "1.3.1 A",
+      "severity": "minor",
+      "location": "src/javascript/osgiConfigManager/App/components/CfgMetatypePropertyDialog.jsx:237",
+      "summary": "ModalHeader renders the title as an h4, so the 'Custom property' h3 inside the dialog would rank above the dialog title, an inverted heading outline for screen reader heading navigation.",
+      "fix": "<Typography component=\"h5\" variant=\"subheading\" weight=\"bold\" style={{margin: 0}}>{t('editor.metatype.cfgPicker.customTitle')}</Typography>",
+      "evidence": "ModalHeader: component: \"h4\"; picker: <Typography component=\"h3\" ...>customTitle</Typography>"
+    },
+    {
+      "rule": "LABEL-PLACEHOLDER-ONLY",
+      "wcag": "3.3.2 A",
+      "severity": "moderate",
+      "location": "src/javascript/osgiConfigManager/App/components/CfgMetatypePropertyDialog.jsx:131-155",
+      "summary": "The search field's only visible label is its placeholder, which disappears as soon as the user types; the accessible name is an aria-label copy of the placeholder.",
+      "fix": "Give it a visible label as the Create dialog's filter does (Dialogs.jsx:563-572): <Typography component=\"label\" htmlFor={searchId} variant=\"subheading\" weight=\"bold\">…</Typography><Input id={searchId} .../> and drop aria-label. A placeholder may stay as an example.",
+      "evidence": "aria-label={t('editor.metatype.cfgPicker.searchPlaceholder')} placeholder={t('editor.metatype.cfgPicker.searchPlaceholder')}"
+    },
+    {
+      "rule": "DESCRIBEDBY-REDUNDANT",
+      "wcag": "n/a",
+      "severity": "minor",
+      "location": "src/javascript/osgiConfigManager/App/components/CfgMetatypePropertyDialog.jsx:136",
+      "summary": "The search field is described by the dialog's own description, which the screen reader already reads with the dialog name, so the same sentence is read twice on opening.",
+      "fix": "aria-describedby={customAlreadyExists ? `${hintId} ${existsId}` : hintId}, where hintId is a short visible hint about the field itself (the unused key editor.metatype.cfgPicker.customDescription fits: 'Use the same field to add a property not declared in Metatype.'), or only existsId when the error shows.",
+      "evidence": "aria-describedby={customAlreadyExists ? `${descriptionId} ${existsId}` : descriptionId}"
+    },
+    {
+      "rule": "LIVE-COUNT-UNSETTLED",
+      "wcag": "4.1.3 AA",
+      "severity": "moderate",
+      "confidence": "medium",
+      "location": "src/javascript/osgiConfigManager/App/components/CfgMetatypePropertyDialog.jsx:158-160",
+      "summary": "The result count is a status region filled at mount and updated at every keystroke: it can cut off the dialog name on opening (as found in ArchiveDialogs) and queues one announcement per typed character.",
+      "fix": "Keep the visible count aria-hidden and announce a settled copy: const settled = useSettledText(t('editor.metatype.cfgPicker.count', {count}), query !== ''); <Typography aria-hidden=\"true\">{countText}</Typography><div role=\"status\" style={VISUALLY_HIDDEN_STYLE}>{settled}</div>, as ArchiveDialogs.jsx:79-91,346-347. Move useSettledText to a shared hook.",
+      "evidence": "<div role=\"status\" data-cy=\"cfg-metatype-property-count\">{t('editor.metatype.cfgPicker.count', { count: filteredProperties.length })}</div>"
+    },
+    {
+      "rule": "LIST-UNNAMED",
+      "wcag": "1.3.1 A",
+      "severity": "minor",
+      "confidence": "low",
+      "location": "src/javascript/osgiConfigManager/App/components/CfgMetatypePropertyDialog.jsx:164",
+      "summary": "The list of Metatype properties has no name, so a screen reader announces only 'list, N items' when the user Tabs from the search field into it.",
+      "fix": "Name it by a visible label or by the search label: <ul role=\"list\" aria-labelledby={searchLabelId} ...>, as the export list in ArchiveDialogs.jsx:315-319 is named by listLabelId. Keep role=\"list\" (list-style none drops it in Safari).",
+      "evidence": "<ul role=\"list\" style={{... listStyle: 'none' ...}}>"
+    },
+    {
+      "rule": "OPTION-NAME-VERBOSE",
+      "wcag": "2.4.6 AA",
+      "severity": "minor",
+      "confidence": "medium",
+      "location": "src/javascript/osgiConfigManager/App/components/CfgMetatypePropertyDialog.jsx:180-224",
+      "summary": "Each option button's name is the concatenation of id, type, default value and full description, so every Tab reads a paragraph before the user can tell options apart.",
+      "fix": "Name the button by the property id and describe it by the rest: <button aria-labelledby={`${optId}-name`} aria-describedby={`${optId}-details`}> with id on the id Typography and on a wrapper of type/default/description. The visible id stays at the start of the name (2.5.3). Prefer <span>-rendered Typography inside the button (phrasing content).",
+      "evidence": "<button>…{property.id}…Type: …Default value: …{property.description}</button>"
+    },
+    {
+      "rule": "STATUS-KNOWN-PROPERTY",
+      "wcag": "4.1.3 AA",
+      "severity": "minor",
+      "confidence": "medium",
+      "location": "src/javascript/osgiConfigManager/App/components/CfgMetatypePropertyDialog.jsx:246-252",
+      "summary": "The 'matches a known Metatype property' hint appears while typing but is neither live nor tied to the field, so a screen reader user does not learn that Enter will select the Metatype property with its default.",
+      "fix": "Render it inside the existing role=\"status\" wrapper (lines 239-245) next to the exists message, or give it an id and add it to the search field's aria-describedby when shown.",
+      "evidence": "{!customAlreadyExists && knownMetatypeProperty && (<Typography variant=\"caption\" ...>{t('editor.metatype.cfgPicker.knownProperty')}</Typography>)}"
+    },
+    {
+      "rule": "DIFF-DOUBLE-ANNOUNCE",
+      "wcag": "n/a",
+      "severity": "minor",
+      "confidence": "low",
+      "location": "src/javascript/osgiConfigManager/App/components/DiffModal.tsx:205-212",
+      "summary": "Lines are wrapped in <ins>/<del> (roles insertion/deletion) and also prefixed with a hidden 'Added:'/'Removed:', so NVDA/JAWS may say 'insertion Added: …'; VoiceOver ignores ins/del, which is why the words are needed.",
+      "fix": "Keep the hidden words (the reliable cue) and render the parts as <span data-diff=…>, or keep <ins>/<del> and accept the redundancy; verify with NVDA before changing. Do not add aria-label to the spans.",
+      "evidence": "const Tag = part.added ? 'ins' : part.removed ? 'del' : 'span'; {spoken && <span style={VISUALLY_HIDDEN_STYLE}>{spoken} </span>}"
+    }
+  ],
+  "passed": [
+    "Diff role: the changes container is a focusable scroll region (tabIndex=0) with role=\"region\" and aria-label 'Changes'; a role is required for aria-label to be allowed, and region (or group) is appropriate. Keep it in the migrated Body; do not use role=\"log\", \"table\" or \"grid\".",
+    "Diff markers: + / − are aria-hidden and the change type is conveyed by text, not colour alone (1.4.1, 1.3.1).",
+    "Secrets toggle: a real Button whose label flips Show/Hide; no aria-pressed needed with a changing label. Masking is reset on each opening.",
+    "Close buttons are real <Button>s with aria-label 'Close' (icon-only button named).",
+    "Picker pattern: search field + list of native <button>s is valid and simpler than combobox/listbox; no aria-activedescendant, aria-expanded or role=option is needed and none should be added to this pattern.",
+    "Exists error: tied to the field with aria-invalid and aria-describedby, inside a status region mounted before its text.",
+    "Custom create button uses the native disabled attribute while the name exists (acceptable here: focus is in the field, not on the button).",
+    "Floating UI markOthers keeps [aria-live], [role=status] and output outside the modal visible, and the toast host sets explicit aria-live on both regions, so toasts still announce over the migrated dialogs.",
+    "Dialogs.jsx and ArchiveDialogs.jsx already override aria-labelledby/aria-describedby on Modal correctly; ModalDialog uses role=alertdialog only for destructive confirmations."
+  ],
+  "notes": [
+    "Required ARIA after migration — DiffModal: role dialog (from Moonstone useRole, implicit), aria-modal=true (Moonstone), aria-labelledby → span in ModalHeader title, no aria-describedby; body: focusable role=region 'Changes'; first focus on that region; return focus to the Save button that opened it.",
+    "Required ARIA after migration — CfgMetatypePropertyDialog: role dialog, aria-labelledby → title span, aria-describedby → description span in ModalHeader children; visible label on the search Input; settled role=status count; role=list (named) of native buttons; exists message in role=status + aria-describedby/aria-invalid on the field; first focus on the search field; return focus to the opener.",
+    "Heading level: the DiffModal title goes from h2 to Moonstone's h4. It matches the other Moonstone dialogs of the module; a skipped level inside a modal is not a WCAG failure, so this is a decision, not a finding.",
+    "Moonstone's Modal does not forward initialFocus/returnFocus to FloatingFocusManager; initial focus and focus return must be verified in the browser after the migration (e2e: assert document.activeElement after open and after Escape/Cancel).",
+    "Escape inside the picker's search field will close the whole dialog through useDismiss, which is the expected dialog behaviour; no field-level Escape handler is needed.",
+    "Not checked: Moonstone Input forwarding of aria-* and id to the native <input> (Dialogs.jsx relies on it), contrast, and 400% zoom reflow of the Moonstone overlay (DiffModal and the picker currently scroll their own overlay for 1.4.10)."
+  ]
+}

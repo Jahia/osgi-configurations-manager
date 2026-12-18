@@ -399,7 +399,9 @@ export const CfgEditor = ({
     const [filter, setFilter] = useState('');
     const filtering = filter.trim() !== '';
     const [overlay, setOverlay] = useState(null);
-    // Escape dismisses the revealed-secret overlay (WCAG 1.4.13).
+    // Escape dismisses the revealed-secret overlay (WCAG 1.4.13). So does any move of the focus: a
+    // dialog opened from the keyboard while the pointer rested on a value left it drawn over the
+    // dialog, as it sits on top of the page (issue #223).
     useEffect(() => {
         if (!overlay) {
             return undefined;
@@ -409,8 +411,13 @@ export const CfgEditor = ({
                 setOverlay(null);
             }
         };
+        const onFocusIn = () => setOverlay(null);
         document.addEventListener('keydown', onKeyDown);
-        return () => document.removeEventListener('keydown', onKeyDown);
+        document.addEventListener('focusin', onFocusIn);
+        return () => {
+            document.removeEventListener('keydown', onKeyDown);
+            document.removeEventListener('focusin', onFocusIn);
+        };
     }, [overlay]);
     const [visibleSecrets, setVisibleSecrets] = useState({});
     const [isMetatypeDialogOpen, setIsMetatypeDialogOpen] = useState(false);

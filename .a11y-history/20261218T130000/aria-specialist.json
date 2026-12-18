@@ -1,0 +1,114 @@
+{
+  "skill": "aria-specialist",
+  "scope": [
+    "src/javascript/osgiConfigManager/App/components/ModuleModal.jsx",
+    "src/javascript/osgiConfigManager/App/components/DiffModal.tsx",
+    "src/javascript/osgiConfigManager/App/components/CfgMetatypePropertyDialog.jsx",
+    "src/javascript/osgiConfigManager/App/components/Dialogs.jsx",
+    "src/javascript/osgiConfigManager/App/components/ArchiveDialogs.jsx",
+    "node_modules/@jahia/moonstone@2.21.1 dist/index.js (Modal, ModalHeader, ModalFooter, Tab, TabItem, Floating UI markOthers)"
+  ],
+  "findings": [
+    {
+      "rule": "LIVE-FIELD-ERROR-ENTER",
+      "wcag": "4.1.3 AA",
+      "severity": "serious",
+      "location": "src/javascript/osgiConfigManager/App/components/Dialogs.jsx:481",
+      "summary": "Prompt and Manual-tab filename errors are silent when Enter is pressed in the field: focus() on the already-focused field fires nothing, the text is in no live region, and modal-submit-error is suppressed (pre-existing).",
+      "fix": "Wrap each field error in an always-mounted role=\"alert\" region, as the factory identifier and import password already do; same for manualErrorId. Keep aria-describedby and aria-invalid.",
+      "evidence": "{hasFieldError('filename') && (<Typography id={promptErrorId} data-cy=\"modal-prompt-error\" ...>)}; useEffect focuses the field, a no-op when it already has focus"
+    },
+    {
+      "rule": "LIVE-FIELD-ERROR-ENTER",
+      "wcag": "4.1.3 AA",
+      "severity": "serious",
+      "location": "src/javascript/osgiConfigManager/App/components/ArchiveDialogs.jsx:311",
+      "summary": "In the Export dialog, a too-short password (Enter in Password) or a mismatch (Enter in Confirm) is not announced: focusAfterRender targets the field that already has focus, and FieldError is not in a live region (pre-existing).",
+      "fix": "Put each error in an always-mounted role=\"alert\" div, as in the Import password step.",
+      "evidence": "{errors.password && <FieldError id={passwordErrorId}>...} / {errors.confirm && <FieldError id={confirmErrorId}>...}"
+    },
+    {
+      "rule": "LIVE-REGION-HIDDEN-BY-MODAL",
+      "wcag": "4.1.3 AA",
+      "severity": "minor",
+      "confidence": "medium",
+      "location": "src/javascript/osgiConfigManager/App/components/ModuleModal.jsx:13",
+      "summary": "Floating UI sets aria-hidden on a role=\"alert\" without aria-live, as it spares only [aria-live], [role=status] and output. The file-load alert in index.jsx is silent while a dialog is open.",
+      "fix": "Add aria-live=\"assertive\" to page-level role=\"alert\" regions (index.jsx file-alert-region), and correct the ModuleModal comment.",
+      "evidence": "moonstone markOthers spares [aria-live],[role=\"status\"],output; index.jsx <div data-cy=\"file-alert-region\" role=\"alert\">"
+    },
+    {
+      "rule": "NAME-FLEX-GLUED-VERBOSE",
+      "wcag": "1.3.1 A",
+      "severity": "moderate",
+      "confidence": "medium",
+      "location": "src/javascript/osgiConfigManager/App/components/Dialogs.jsx:107",
+      "summary": "Each Create-dialog radio gets its whole card as its name (title, PID, bundle, description), with flex items that some engines glue together.",
+      "fix": "Name the radio by its title (aria-labelledby) and describe it by the rest (aria-describedby); keep the label wrapper.",
+      "evidence": "<label style={display:flex}><input type=\"radio\"/><span style={OPTION_TEXT_STYLE}>...title, subtitle...</span></label>",
+      "component": "CreateOptionCard"
+    },
+    {
+      "rule": "DESC-FLEX-GLUED",
+      "wcag": "1.3.1 A",
+      "severity": "minor",
+      "confidence": "medium",
+      "location": "src/javascript/osgiConfigManager/App/components/CfgMetatypePropertyDialog.jsx:232",
+      "summary": "In each option's description, Type and Default are flex items with only gap between them, so some engines read them glued together.",
+      "fix": "Add a visually hidden \", \" separator between the two items.",
+      "evidence": "<span style={{display:'flex', gap:'12px'}}><Typography>Type: ...</Typography><Typography>Default: ...</Typography></span>"
+    },
+    {
+      "rule": "LANDMARK-IN-DIALOG",
+      "wcag": "n/a",
+      "severity": "minor",
+      "confidence": "medium",
+      "location": "src/javascript/osgiConfigManager/App/components/ModuleModal.jsx:226",
+      "summary": "ModalHeader renders <header> and ModalFooter <footer>, exposed as banner and contentinfo landmarks inside every dialog since the dialog is portalled to body.",
+      "fix": "Pass role=\"none\" to ModalHeader and ModalFooter in ModuleModal.",
+      "evidence": "moonstone: ModalHeader => header with h4; ModalFooter => footer"
+    },
+    {
+      "rule": "COUNT-HIDDEN-UNTIL-CHANGE",
+      "wcag": "1.3.1 A",
+      "severity": "minor",
+      "confidence": "low",
+      "location": "src/javascript/osgiConfigManager/App/components/ArchiveDialogs.jsx:280",
+      "summary": "The visible count is aria-hidden and its hidden status copy is empty until the user changes something, so the count is unreachable in browse mode on opening (same at CfgMetatypePropertyDialog.jsx:205).",
+      "fix": "Show a hidden static copy while settledCount is empty, or drop aria-hidden on the visible count.",
+      "evidence": "<Typography aria-hidden=\"true\">{countText}</Typography><div role=\"status\">{settledCount}</div>"
+    },
+    {
+      "rule": "LIST-LABEL-UNASSOCIATED",
+      "wcag": "1.3.1 A",
+      "severity": "minor",
+      "confidence": "low",
+      "location": "src/javascript/osgiConfigManager/App/components/ArchiveDialogs.jsx:746",
+      "summary": "On the Import result step, the bold \"to encrypt\" text heads the list below it visually but is not tied to it.",
+      "fix": "aria-labelledby on the ul, or render the text as an h5.",
+      "evidence": "<Typography weight=\"bold\">{t('archive.import.toEncrypt')}</Typography><ul>"
+    }
+  ],
+  "passed": [
+    "Explicit role on every dialog; Moonstone 2.21.1 spreads the caller's props after getFloatingProps().",
+    "aria-modal=\"true\" set by Moonstone's Modal.",
+    "aria-labelledby points at the visible title span inside the h4.",
+    "aria-describedby: description or body intro, omitted on Import's later steps to avoid a double read.",
+    "Status and alert regions are mounted before their text.",
+    "Counts announced only after they settle and only after a change; visible duplicates aria-hidden.",
+    "Property picker options are native buttons named by the property id and described by their details.",
+    "Create dialog tabs expose tablist/tab/tabpanel correctly.",
+    "Heading levels: h4 title, h5 picker subsection.",
+    "The inert walk spares live regions and focus guards and removes only what it added.",
+    "Toast regions carry explicit aria-live.",
+    "Close button named, distinct from Cancel; diff uses ins/del with visually hidden words.",
+    "Scrollable areas are focusable and named."
+  ],
+  "notes": [
+    "Verified against Moonstone 2.21.1 in node_modules; the runtime Moonstone is the one Jahia serves.",
+    "Toast action buttons cannot be reached by Tab while a dialog is open; looks intended.",
+    "A warning alertdialog without config.message has no aria-describedby.",
+    "Import step title changes are not announced; the focused summary carries the meaning.",
+    "The two serious findings predate this diff."
+  ]
+}
