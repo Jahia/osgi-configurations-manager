@@ -210,8 +210,11 @@
                 "customDescription": "Use o mesmo campo para adicionar uma propriedade não declarada no Metatype.",
                 "customAction": "Adicionar propriedade personalizada \"{{name}}\"",
                 "customAlreadyExists": "Esta propriedade já existe no arquivo atual.",
-                "knownProperty": "Este nome corresponde a uma propriedade conhecida do Metatype. Selecioná-la na lista também aplicará o valor padrão.",
-                "count": "{{count}} propriedade(s) correspondente(s)"
+                "knownProperty": "Este nome corresponde à propriedade Metatype \"{{id}}\". Adicioná-la também aplica o seu valor padrão.",
+                "count": "{{count}} propriedade(s) correspondente(s)",
+                "searchLabel": "Nome da propriedade",
+                "metatypeAction": "Adicionar a propriedade Metatype \"{{name}}\"",
+                "countOne": "{{count}} propriedade correspondente"
             },
             "type": "Tipo",
             "optional": "Opcional",

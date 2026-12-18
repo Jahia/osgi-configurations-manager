@@ -331,15 +331,14 @@ export const ToastProvider: React.FC<{ children: ReactNode }> = ({ children }) =
     // exists, not one mounted together with its text (WCAG 4.1.3), so the announcements go to two
     // regions that stay mounted, errors to the assertive one. Explicit aria-live on both: inside an
     // open Moonstone dialog, Floating UI hides everything else but [aria-live], and a bare
-    // role="alert" was hidden with the rest. data-live-host keeps the module's own dialogs from
-    // making the stack inert.
+    // role="alert" was hidden with the rest. The module's dialogs leave these two regions out of
+    // inert, and make the stack inert like the rest of the page.
     return (
         <ToastContext.Provider value={{ notify, success, error, warning, dismiss }}>
             {children}
             <div
                 ref={hostRef}
                 data-cy="toast-host"
-                data-live-host=""
                 onMouseEnter={pause}
                 onMouseLeave={resume}
                 onFocus={event => {

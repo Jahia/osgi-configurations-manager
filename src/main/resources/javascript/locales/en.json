@@ -210,8 +210,11 @@
                 "customDescription": "Use the same field to add a property not declared in Metatype.",
                 "customAction": "Add custom property \"{{name}}\"",
                 "customAlreadyExists": "This property already exists in the current file.",
-                "knownProperty": "This name matches a known Metatype property. Selecting it from the list will also apply its default value.",
-                "count": "{{count}} matching properties"
+                "knownProperty": "This name matches the Metatype property \"{{id}}\". Adding it also applies its default value.",
+                "count": "{{count}} matching properties",
+                "searchLabel": "Property name",
+                "metatypeAction": "Add Metatype property \"{{name}}\"",
+                "countOne": "{{count}} matching property"
             },
             "type": "Type",
             "optional": "Optional",

@@ -313,7 +313,7 @@ const AppContent = () => {
                                     {/* Live regions mounted before their text, and empty while the file loads, so
                                         that a failed load and the Module warning are announced when they appear.
                                         The Module-default note only reassures, and stays out of them. */}
-                                    <div data-cy="file-alert-region" role="alert">
+                                    <div data-cy="file-alert-region" role="alert" aria-live="assertive">
                                         {!loadingFile && error && <StatusBanner tone="error" message={error} />}
                                     </div>
 

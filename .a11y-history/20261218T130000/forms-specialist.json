@@ -1,0 +1,99 @@
+{
+  "skill": "forms-specialist",
+  "scope": [
+    "src/javascript/osgiConfigManager/App/components/CfgMetatypePropertyDialog.jsx",
+    "src/javascript/osgiConfigManager/App/components/ModuleModal.jsx",
+    "src/javascript/osgiConfigManager/App/components/Dialogs.jsx (frame move only: ModuleModal, footer, useReturnFocus)",
+    "src/javascript/osgiConfigManager/App/components/ArchiveDialogs.jsx (DialogFrame, useReturnFocus, useSettledText moved to ModuleModal)",
+    "src/javascript/osgiConfigManager/App/components/CfgEditor.jsx:494-548,1249-1256 (insertOrFocusProperty / focusEntryValue, as the picker's focus target)",
+    "src/main/resources/javascript/locales/en.json (editor.metatype.cfgPicker.*)"
+  ],
+  "findings": [
+    {
+      "rule": "FORM-ERR-CONFLICT",
+      "wcag": "2.4.6 AA",
+      "severity": "moderate",
+      "location": "src/javascript/osgiConfigManager/App/components/CfgMetatypePropertyDialog.jsx:105-108,167,270-274",
+      "summary": "The 'already exists' check and the action label disagree: the check uses the raw text, case-sensitively, while exactMatch is case-insensitive on id OR display name, so the field and button misdescribe what Enter does.",
+      "fix": "Check existence on the resolved key: const resolvedKey = exactMatch ? exactMatch.id : trimmedQuery; const alreadyExists = existingKeys.has(resolvedKey). When it exists, either label the button 'Go to property \"{{name}}\"' (new key) and drop aria-invalid, since insertOrFocusProperty only focuses the row, or keep the error and disable the action in both cases. Show the known-property hint only when !alreadyExists.",
+      "evidence": "Typing 'foo.bar' when it exists gives aria-invalid=true + error, yet an enabled 'Add Metatype property \"foo.bar\"'. Typing its display name 'LDAP URL' or 'Foo.Bar' gives no error and 'Add Metatype property', but Enter only moves focus to the existing row.",
+      "component": "CfgMetatypePropertyDialog"
+    },
+    {
+      "rule": "FORM-HINT-STALE",
+      "wcag": "3.3.2 A",
+      "severity": "minor",
+      "location": "src/main/resources/javascript/locales/en.json (editor.metatype.cfgPicker.knownProperty); CfgMetatypePropertyDialog.jsx:196-200",
+      "summary": "The known-property hint says 'Selecting it from the list will also apply its default value', but Enter and the action button now add the Metatype property with its default too, and the hint also fires on a display-name match.",
+      "fix": "Reword it to describe what Enter or the button does, e.g. 'This name matches the Metatype property \"{{id}}\". Adding it applies its default value.', passing exactMatch.id. Update the five other locales.",
+      "evidence": "showKnownHint = Boolean(exactMatch) && !customAlreadyExists; submitQuery() -> pickProperty(exactMatch)",
+      "component": "CfgMetatypePropertyDialog"
+    },
+    {
+      "rule": "FORM-ERR-SUGGEST",
+      "wcag": "3.3.3 AA",
+      "severity": "minor",
+      "confidence": "medium",
+      "location": "src/javascript/osgiConfigManager/App/components/CfgMetatypePropertyDialog.jsx:127-129,190-195,274",
+      "summary": "For an existing custom key the error only says it exists: the button is disabled, Enter does nothing, and no way to reach the existing row is offered, although insertOrFocusProperty already supports it.",
+      "fix": "Make the suggestion actionable: keep the button enabled as 'Go to property \"{{name}}\"' and call onCreateCustomProperty(trimmedQuery) (insertOrFocusProperty focuses the existing row), or append 'Close this dialog and edit it in the list.' to customAlreadyExists.",
+      "evidence": "isDisabled={customAlreadyExists && !exactMatch}; submitQuery: else if (customAlreadyExists) { return; }",
+      "component": "CfgMetatypePropertyDialog"
+    },
+    {
+      "rule": "FORM-GROUP-NAME",
+      "wcag": "2.4.6 AA",
+      "severity": "minor",
+      "confidence": "medium",
+      "location": "src/javascript/osgiConfigManager/App/components/CfgMetatypePropertyDialog.jsx:212",
+      "summary": "The results list takes the field's label as its name: screen readers say 'Property name, list, 42 items', which names a field rather than the matching properties.",
+      "fix": "Name the list by its content. Point aria-labelledby at the visible count, or add a key such as cfgPicker.listLabel = 'Matching properties'.",
+      "evidence": "<ul role=\"list\" aria-labelledby={searchLabelId} ...>",
+      "component": "CfgMetatypePropertyDialog"
+    },
+    {
+      "rule": "FORM-SECTION-HEADING",
+      "wcag": "1.3.1 A",
+      "severity": "minor",
+      "location": "src/javascript/osgiConfigManager/App/components/CfgMetatypePropertyDialog.jsx:264-278",
+      "summary": "The 'Custom property' h5 has no content while the field is empty, since its description moved to the field. With a Metatype match, the only thing under it is 'Add Metatype property ...'.",
+      "fix": "Drop the heading, or render it only when the button is a custom action.",
+      "evidence": "<Typography component=\"h5\">{customTitle}</Typography>{trimmedQuery && (<Button label={exactMatch ? metatypeAction : customAction} />)}",
+      "component": "CfgMetatypePropertyDialog"
+    },
+    {
+      "rule": "LIVE-COUNT-CLEARED",
+      "wcag": "4.1.3 AA",
+      "severity": "minor",
+      "confidence": "medium",
+      "location": "src/javascript/osgiConfigManager/App/components/CfgMetatypePropertyDialog.jsx:112; ModuleModal.jsx:125-136",
+      "summary": "When the field is cleared, the settled count is emptied rather than updated, so the list growing back to all properties is never announced.",
+      "fix": "Gate useSettledText on 'the user has typed at least once' (a ref set in onChange, reset on open) rather than on query !== ''.",
+      "evidence": "useSettledText(countText, open && query !== '') -> setSettled('') when isActive is false",
+      "component": "CfgMetatypePropertyDialog"
+    }
+  ],
+  "passed": [
+    "Search field has a visible <label htmlFor>; the placeholder is no longer its only label (1.3.1, 3.3.2, 2.5.3).",
+    "Persistent hint is visible and in aria-describedby; exists/known messages are added to aria-describedby only while shown.",
+    "Status region for exists/known is mounted empty with the dialog and filled later (4.1.3); the decorative warning sign is aria-hidden.",
+    "aria-invalid is set only while the exists error is shown.",
+    "Live count debounced by 400 ms, silent at opening, visible copy aria-hidden; singular/plural keys chosen explicitly.",
+    "Option buttons: native buttons inside li, named by the visible property id (2.5.3), details in aria-describedby, phrasing content only.",
+    "Enter in the field: guarded by !isComposing, preventDefault, same logic as the button; empty query is a no-op.",
+    "autocomplete/autocapitalize/autocorrect off and spellcheck false on a property-id field.",
+    "Action button label states the kind of property it adds.",
+    "Dialog named by its title only and described by its description; role dialog or alertdialog set explicitly.",
+    "Search field is the first control in the DOM; close X is last; footer row order matches visual order.",
+    "Focus after a pick goes to the new or existing row's value.",
+    "Dialogs.jsx prompt/create forms: only the frame changed; no regression to field labels or errors.",
+    "ArchiveDialogs.jsx password forms: no regression found.",
+    "Contrast of new hint colours on white: #595959 about 7.0:1, #005f8f about 6.7:1, #555 on #fafafa about 7.1:1 (1.4.3)."
+  ],
+  "notes": [
+    "Not verified at runtime: whether Floating UI's own returnFocus briefly sends focus to the opener before focusEntryValue runs.",
+    "Option rows' default focus ring may be clipped at the list edges (2.4.7); predates the change.",
+    "Moonstone theme colours textSecondary and gray_dark were not measured.",
+    "inertAround leaves live regions with focusable descendants reachable behind the dialog; flagged for the dialog/keyboard reviewer."
+  ]
+}
