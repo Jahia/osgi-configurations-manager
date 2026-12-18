@@ -18,7 +18,9 @@ import org.slf4j.LoggerFactory;
 import javax.servlet.http.HttpServletRequest;
 import java.io.IOException;
 import java.util.Locale;
+import java.util.regex.Pattern;
 
+import static org.junit.jupiter.api.Assertions.assertDoesNotThrow;
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertFalse;
 import static org.junit.jupiter.api.Assertions.assertSame;
@@ -154,14 +156,16 @@ class OsgiConfigGqlSupportTest {
     @Test
     @DisplayName("a JSON mutation carrying X-Requested-With is accepted")
     void csrf_jsonWithHeader_passes() {
-        OsgiConfigGqlSupport.requireCsrfSafe(request("XMLHttpRequest", "application/json; charset=UTF-8"));
+        HttpServletRequest json = request("XMLHttpRequest", "application/json; charset=UTF-8");
+        assertDoesNotThrow(() -> OsgiConfigGqlSupport.requireCsrfSafe(json));
     }
 
     @Test
     @DisplayName("a mutation without X-Requested-With is refused")
     void csrf_missingHeader_isForbidden() {
+        HttpServletRequest withoutHeader = request(null, "application/json");
         OsgiConfigGqlException e = assertThrows(OsgiConfigGqlException.class,
-                () -> OsgiConfigGqlSupport.requireCsrfSafe(request(null, "application/json")));
+                () -> OsgiConfigGqlSupport.requireCsrfSafe(withoutHeader));
         assertEquals("FORBIDDEN", code(e));
     }
 
@@ -170,9 +174,9 @@ class OsgiConfigGqlSupportTest {
     void csrf_simpleMediaTypes_areRefused() {
         for (String contentType : new String[]{"text/plain", "text/plain;application/json",
                 "multipart/form-data; boundary=x", "application/x-www-form-urlencoded", null}) {
+            HttpServletRequest simple = request("XMLHttpRequest", contentType);
             OsgiConfigGqlException e = assertThrows(OsgiConfigGqlException.class,
-                    () -> OsgiConfigGqlSupport.requireCsrfSafe(request("XMLHttpRequest", contentType)),
-                    String.valueOf(contentType));
+                    () -> OsgiConfigGqlSupport.requireCsrfSafe(simple), String.valueOf(contentType));
             assertEquals("UNSUPPORTED_MEDIA_TYPE", code(e), String.valueOf(contentType));
         }
     }
@@ -262,6 +266,38 @@ class OsgiConfigGqlSupportTest {
     @DisplayName("paths with non-ASCII segments are stripped too")
     void sanitizePath_nonAscii() {
         assertEquals("cannot read <path>", OsgiConfigGqlSupport.sanitizePath("cannot read /opt/jahiä/etc/x.cfg"));
+    }
+
+    @Test
+    @DisplayName("the possessive path pattern replaces exactly what the former greedy one did")
+    void sanitizePath_sameAsGreedyPattern() {
+        // The pattern before Sonar java:S5998, kept here as the reference.
+        Pattern greedy = Pattern.compile("(?:/[^/\\s\"'<>]+){2,}|[A-Za-z]:\\\\[^\\s\"]+");
+        String[] messages = {
+                "File not found: /opt/jahia/karaf/etc/x.cfg",
+                "cannot read /opt/jahiä/etc/x.cfg",
+                "single /segment stays",
+                "two /a/b and one /c and three /d/e/f",
+                "trailing slash /opt/jahia/ then text",
+                "double slash //opt//jahia and /a//b",
+                "quoted '/opt/jahia/x.cfg' and \"/srv/data/y.yml\" and </tmp/a/b>",
+                "windows C:\\jahia\\etc\\x.cfg and d:\\data",
+                "a relative path etc/x.cfg and a URL http://host/a/b",
+                "/",
+                "//",
+                "",
+                "mixed /a/b\tC:\\x\n/c/d"
+        };
+        for (String message : messages) {
+            assertEquals(greedy.matcher(message).replaceAll("<path>"), OsgiConfigGqlSupport.sanitizePath(message), message);
+        }
+    }
+
+    @Test
+    @DisplayName("a path of many segments is sanitised without overflowing the stack")
+    void sanitizePath_longPath() {
+        String path = "/a".repeat(100_000);
+        assertEquals("at <path> end", OsgiConfigGqlSupport.sanitizePath("at " + path + " end"));
     }
 
     @Test

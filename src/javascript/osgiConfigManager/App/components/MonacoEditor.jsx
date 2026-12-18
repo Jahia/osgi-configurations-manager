@@ -1,4 +1,5 @@
 import React, { useEffect, useId, useMemo, useRef, useState } from 'react';
+import PropTypes from 'prop-types';
 import * as monaco from 'monaco-editor';
 import { configureMonacoYaml } from 'monaco-yaml';
 // What Tab does is a page-wide Monaco state that its Ctrl+M command toggles. The editor's
@@ -6,9 +7,8 @@ import { configureMonacoYaml } from 'monaco-yaml';
 // Ctrl+M, nor show what Ctrl+M chose. The state has no public API, so the toolbar reads and sets it
 // here, through the subpath the package exports for its ESM sources.
 import { TabFocus } from 'monaco-editor/editor/browser/config/tabFocus.js';
-import { Button, Input, Typography } from '@jahia/moonstone';
+import { Add, Button, Check, Code, Hidden, Input, Lock, RotateRight, Typography, Undo, Unlock, Visibility } from '@jahia/moonstone';
 import { WithTooltip } from './WithTooltip';
-import { Add, Undo, RotateRight, Code, Lock, Unlock, Visibility, Hidden, Check } from '@jahia/moonstone';
 import { useTranslation } from 'react-i18next';
 import { osgiService } from '../api/osgiService';
 import { lookupKnownPlaintext, rememberPlaintext } from '../utils/cryptoTree';
@@ -18,6 +18,7 @@ import { CHROME_TOKENS, PANEL_ACTIONS_STYLE, VISUALLY_HIDDEN_STYLE } from './App
 import { findSecretValues, secretKeyTester } from '../utils/secretMask';
 import { createOwnMonacoWorker } from '../utils/monacoWorkers';
 import { setWorkerFactory } from '../../../vendor/monaco-worker-manager';
+import { PROPERTIES_MONARCH_LANGUAGE } from './MonacoEditor.propertiesLanguage';
 
 const isExpectedCancellation = reason => {
     if (!reason) {
@@ -139,13 +140,13 @@ const RawToolbarButton = ({ dataCy, dataState, tooltip, describeTooltip = false,
     </div>
 );
 
-if (!window.__osgiConfigManagerIgnoreMonacoCancellation) {
-    window.addEventListener('unhandledrejection', event => {
+if (!globalThis.__osgiConfigManagerIgnoreMonacoCancellation) {
+    globalThis.addEventListener('unhandledrejection', event => {
         if (isExpectedCancellation(event.reason)) {
             event.preventDefault();
         }
     });
-    window.__osgiConfigManagerIgnoreMonacoCancellation = true;
+    globalThis.__osgiConfigManagerIgnoreMonacoCancellation = true;
 }
 
 // The YAML worker comes from this module, whoever set window.MonacoEnvironment. That global is one
@@ -157,8 +158,8 @@ setWorkerFactory(createOwnMonacoWorker);
 // Monaco's own editor worker can only be found through the global. It is set only when absent so
 // that another module's editor keeps its workers; when that module set it first, Monaco either
 // talks to its editor worker or falls back to the main thread, and both keep the editor working.
-if (!window.MonacoEnvironment) {
-    window.MonacoEnvironment = {
+if (!globalThis.MonacoEnvironment) {
+    globalThis.MonacoEnvironment = {
         getWorker(workerId, label) {
             return createOwnMonacoWorker(label);
         },
@@ -180,31 +181,7 @@ if (!allLanguages.some(l => l.id === 'properties')) {
     monaco.languages.register({ id: 'properties' });
 }
 
-monaco.languages.setMonarchTokensProvider('properties', {
-    tokenizer: {
-        root: [
-            [/^\s*[#!].*$/, 'comment'],
-            // Keys: Any character except separator or newline, at start of line
-            [/(^[^=:\n]+)(?=\s*[=:])/, 'key'],
-            // Delimiter: switch to 'value' state immediately
-            [/[=:]/, { token: 'delimiter', next: '@value' }],
-            // Fallback: If no delimiter, treat whole line as key
-            [/[^=:\n]+/, 'key']
-        ],
-        value: [
-            // Rule 1: Empty continuation (just slashes)
-            // ^ (Start) (Pairs) \ (End)
-            [/^(\\\\)*\\\s*$/, 'string'],
-
-            // Rule 2: Content then continuation
-            // .* (Content) [Non-Slash] (Pairs) \ (End)
-            [/.*[^\\](\\\\)*\\\s*$/, 'string'],
-
-            // Rule 3: End of value (Pop)
-            [/.*$/, { token: 'string', next: '@pop' }]
-        ]
-    }
-});
+monaco.languages.setMonarchTokensProvider('properties', PROPERTIES_MONARCH_LANGUAGE);
 
 // Define custom theme for better properties highlighting
 monaco.editor.defineTheme('properties-theme', {
@@ -218,6 +195,30 @@ monaco.editor.defineTheme('properties-theme', {
     ],
     colors: {}
 });
+
+const countTrailingBackslashes = (str = '') => {
+    let count = 0;
+    let i = str.length - 1;
+    while (i >= 0 && str[i] === '\\') {
+        count++;
+        i--;
+    }
+
+    return count;
+};
+
+// The first '=' or ':' of a line, -1 when it has none.
+const firstSeparatorIndex = line => {
+    const eqIdx = line.indexOf('=');
+    const colIdx = line.indexOf(':');
+    if (eqIdx === -1) {
+        return colIdx;
+    }
+    if (colIdx === -1) {
+        return eqIdx;
+    }
+    return Math.min(eqIdx, colIdx);
+};
 
 // Register formatter for properties
 try {
@@ -250,12 +251,7 @@ try {
                     // Count backslashes at end of RAW line or TRIMMED line?
                     // Trimmed line usually safest for checking trailing char.
 
-                    let slashCount = 0;
-                    for (let i = trimmed.length - 1; i >= 0; i--) {
-                        if (trimmed[i] === '\\') slashCount++;
-                        else break;
-                    }
-                    if (slashCount % 2 === 0) {
+                    if (countTrailingBackslashes(trimmed) % 2 === 0) {
                         inContinuation = false;
                     }
 
@@ -264,7 +260,7 @@ try {
                 }
 
                 // Not in continuation. Is this a new property?
-                const hasSeparator = trimmed.indexOf('=') !== -1 || trimmed.indexOf(':') !== -1;
+                const hasSeparator = trimmed.includes('=') || trimmed.includes(':');
 
                 if (!hasSeparator) {
                     // No separator. Could be key-only property OR a line that should have been continuation but wasn't detected?
@@ -273,12 +269,7 @@ try {
                 }
 
                 // Check if this line starts a continuation
-                let slashCount = 0;
-                for (let i = trimmed.length - 1; i >= 0; i--) {
-                    if (trimmed[i] === '\\') slashCount++;
-                    else break;
-                }
-                if (slashCount % 2 === 1) {
+                if (countTrailingBackslashes(trimmed) % 2 === 1) {
                     inContinuation = true;
                 }
 
@@ -289,8 +280,7 @@ try {
                 let sepIdx = eqIdx;
                 let sepChar = '=';
 
-                if (eqIdx === -1) { sepIdx = colIdx; sepChar = ':'; }
-                else if (colIdx !== -1 && colIdx < eqIdx) { sepIdx = colIdx; sepChar = ':'; }
+                if (eqIdx === -1 || (colIdx !== -1 && colIdx < eqIdx)) { sepIdx = colIdx; sepChar = ':'; }
 
                 const key = line.substring(0, sepIdx).trim();
                 const value = line.substring(sepIdx + 1).trim();
@@ -316,19 +306,9 @@ try {
         }
     });
 } catch (e) {
-    // Ignore
+    // Without it, Format leaves the text as it is; the editor itself works.
+    console.warn('The .cfg formatter could not be registered', e);
 }
-
-const countTrailingBackslashes = (str = '') => {
-    let count = 0;
-    let i = str.length - 1;
-    while (i >= 0 && str[i] === '\\') {
-        count++;
-        i--;
-    }
-
-    return count;
-};
 
 const extractExistingPropertyKeys = (text = '') => {
     const keys = new Set();
@@ -350,14 +330,10 @@ const extractExistingPropertyKeys = (text = '') => {
             return;
         }
 
-        const eqIdx = line.indexOf('=');
-        const colIdx = line.indexOf(':');
-        let separatorIndex = -1;
-
-        if (eqIdx === -1 && colIdx === -1) {
+        const separatorIndex = firstSeparatorIndex(line);
+        if (separatorIndex === -1) {
             keys.add(trimmed);
         } else {
-            separatorIndex = eqIdx === -1 ? colIdx : (colIdx === -1 ? eqIdx : Math.min(eqIdx, colIdx));
             keys.add(line.substring(0, separatorIndex).trim());
         }
 
@@ -370,7 +346,8 @@ const extractExistingPropertyKeys = (text = '') => {
 };
 
 const getYamlTopLevelEntry = (line = '', lineNumber = 1) => {
-    const trailingTrimmedLine = line.replace(/\s+$/, '');
+    // trimEnd removes the same characters as \s, without a regex to backtrack over a long run of them.
+    const trailingTrimmedLine = line.trimEnd();
     const trimmed = trailingTrimmedLine.trim();
 
     if (!trimmed || trimmed.startsWith('#')) {
@@ -482,9 +459,7 @@ const getPropertyContext = (line, column) => {
         return null;
     }
 
-    const eqIdx = line.indexOf('=');
-    const colIdx = line.indexOf(':');
-    const separatorIndex = eqIdx === -1 ? colIdx : (colIdx === -1 ? eqIdx : Math.min(eqIdx, colIdx));
+    const separatorIndex = firstSeparatorIndex(line);
 
     if (separatorIndex === -1 || column - 1 <= separatorIndex) {
         const keyStart = (line.match(/^\s*/) || [''])[0].length + 1;
@@ -521,9 +496,7 @@ const getHoverContext = (model, position) => {
         return null;
     }
 
-    const eqIdx = line.indexOf('=');
-    const colIdx = line.indexOf(':');
-    const separatorIndex = eqIdx === -1 ? colIdx : (colIdx === -1 ? eqIdx : Math.min(eqIdx, colIdx));
+    const separatorIndex = firstSeparatorIndex(line);
     const keyEnd = separatorIndex === -1 ? line.length : separatorIndex;
     const keyStart = (line.match(/^\s*/) || [''])[0].length;
     const key = line.substring(0, keyEnd).trim();
@@ -575,14 +548,15 @@ const getYamlInsertionText = property => {
 
     if (isMultiValued) {
         if (defaultValues.length > 0) {
-            return `${property.id}:\n${defaultValues.map(value => `  - ${formatYamlScalar(value, property)}`).join('\n')}`;
+            const items = defaultValues.map(value => `  - ${formatYamlScalar(value, property)}`).join('\n');
+            return `${property.id}:\n${items}`;
         }
 
         return `${property.id}:\n  - `;
     }
 
     const defaultValue = defaultValues[0];
-    return `${property.id}: ${defaultValue !== undefined ? formatYamlScalar(defaultValue, property) : ''}`;
+    return `${property.id}: ${defaultValue === undefined ? '' : formatYamlScalar(defaultValue, property)}`;
 };
 
 const getValueSuggestions = (property, t) => {
@@ -689,6 +663,11 @@ const getValueSuggestions = (property, t) => {
     return suggestions;
 };
 
+// What a Metatype property inserts on a line of its own: the whole `key = value` line or YAML entry.
+const insertionTextFor = (language, property) => (
+    language === 'yaml' ? getYamlInsertionText(property) : getInsertionText(property)
+);
+
 const getYamlValueSuggestions = (property, t) => (
     getValueSuggestions(property, t).map(suggestion => ({
         ...suggestion,
@@ -727,11 +706,11 @@ export const MonacoEditor = ({ value, onChange, onValidate, language = 'yaml', m
     const statusTimerRef = useRef(null);
     const announce = text => {
         setEditorStatus('');
-        window.clearTimeout(statusTimerRef.current);
-        window.requestAnimationFrame(() => setEditorStatus(text));
-        statusTimerRef.current = window.setTimeout(() => setEditorStatus(''), 5000);
+        globalThis.clearTimeout(statusTimerRef.current);
+        globalThis.requestAnimationFrame(() => setEditorStatus(text));
+        statusTimerRef.current = globalThis.setTimeout(() => setEditorStatus(''), 5000);
     };
-    useEffect(() => () => window.clearTimeout(statusTimerRef.current), []);
+    useEffect(() => () => globalThis.clearTimeout(statusTimerRef.current), []);
     // The property search's count, a moment after the last key: on every key it cut the echo of
     // what was typed.
     const [searchStatus, setSearchStatus] = useState('');
@@ -803,7 +782,7 @@ export const MonacoEditor = ({ value, onChange, onValidate, language = 'yaml', m
     const openPropertyPanel = () => {
         setShowPropertyPanel(true);
         // The search field, once the panel is there.
-        window.requestAnimationFrame(() => document.getElementById(propertySearchId)?.focus());
+        globalThis.requestAnimationFrame(() => document.getElementById(propertySearchId)?.focus());
     };
     const closePropertyPanel = ({ returnFocus = false } = {}) => {
         focusInPanelRef.current = false;
@@ -811,7 +790,7 @@ export const MonacoEditor = ({ value, onChange, onValidate, language = 'yaml', m
         // A search kept for the next opening would come back with its count already said.
         setPropertySearch('');
         if (returnFocus) {
-            window.requestAnimationFrame(() => addPropertyButton()?.focus());
+            globalThis.requestAnimationFrame(() => addPropertyButton()?.focus());
         }
     };
 
@@ -820,10 +799,10 @@ export const MonacoEditor = ({ value, onChange, onValidate, language = 'yaml', m
             setSearchStatus('');
             return undefined;
         }
-        const timer = window.setTimeout(() => setSearchStatus(filteredProperties.length > 0
+        const timer = globalThis.setTimeout(() => setSearchStatus(filteredProperties.length > 0
             ? t('editor.metatype.searchCount', { count: filteredProperties.length })
             : t('editor.metatype.noResults')), 400);
-        return () => window.clearTimeout(timer);
+        return () => globalThis.clearTimeout(timer);
     }, [panelShown, propertySearch, filteredProperties.length, t]);
 
     useEffect(() => {
@@ -1011,35 +990,30 @@ export const MonacoEditor = ({ value, onChange, onValidate, language = 'yaml', m
                     const currentPropertyMap = propertyMapRef.current;
                     const currentHasMetatype = hasMetatypeRef.current;
 
-                    const countTrailingBackslashes = (str) => {
-                        let count = 0;
-                        let i = str.length - 1;
-                        while (i >= 0 && str[i] === '\\') {
-                            count++;
-                            i--;
-                        }
-                        return count;
-                    };
+                    // A marker over the whole line.
+                    const lineMarker = (severity, index, line, message) => ({
+                        severity,
+                        startLineNumber: index + 1,
+                        startColumn: 1,
+                        endLineNumber: index + 1,
+                        endColumn: line.length + 1,
+                        message
+                    });
 
                     let inContinuation = false;
 
                     lines.forEach((line, index) => {
                         const trimmed = line.trim();
 
-                        // Comments are ignored and do not interrupt continuation logic in standard java properties,
-                        // assuming they are removed from the stream.
-                        if (trimmed && (trimmed.startsWith('#') || trimmed.startsWith('!'))) {
-                            return;
-                        }
-
-                        if (!trimmed) {
+                        // Empty lines are skipped. Comments are ignored and do not interrupt continuation
+                        // logic in standard java properties, assuming they are removed from the stream.
+                        if (!trimmed || trimmed.startsWith('#') || trimmed.startsWith('!')) {
                             return;
                         }
 
                         if (inContinuation) {
                             // Check if this line continues
-                            const slashCount = countTrailingBackslashes(line);
-                            if (slashCount % 2 === 0) {
+                            if (countTrailingBackslashes(line) % 2 === 0) {
                                 inContinuation = false;
                             }
                             // No validation needed for continuation line content
@@ -1050,67 +1024,35 @@ export const MonacoEditor = ({ value, onChange, onValidate, language = 'yaml', m
                         // OR lines without any separator (invalid format, key must have value assignment)
                         // But ignore comments (#, !) and empty lines
                         if (trimmed.startsWith('=') || trimmed.startsWith(':')) {
-                            markers.push({
-                                severity: monaco.MarkerSeverity.Error,
-                                startLineNumber: index + 1,
-                                startColumn: 1,
-                                endLineNumber: index + 1,
-                                endColumn: line.length + 1,
-                                message: t('editor.validation.missingKey'),
-                            });
+                            markers.push(lineMarker(monaco.MarkerSeverity.Error, index, line, t('editor.validation.missingKey')));
+                            return;
+                        }
+
+                        // Without a separator, a key with an empty value (technically valid per spec 4.4).
+                        const separatorIndex = firstSeparatorIndex(line);
+                        const key = separatorIndex === -1 ? trimmed : line.substring(0, separatorIndex).trim();
+
+                        // An error, which blocks Save, as in the visual editor: the second value
+                        // silently replaced the first on reload. Compared regardless of case, as
+                        // Configuration Admin does, which refuses Foo and foo in one configuration.
+                        const normalizedKey = key.toLowerCase();
+                        if (seenKeys.has(normalizedKey)) {
+                            markers.push(lineMarker(monaco.MarkerSeverity.Error, index, line, t('editor.validation.duplicateKeyAt', {
+                                key,
+                                line: seenKeys.get(normalizedKey) + 1,
+                                interpolation: { escapeValue: false }
+                            })));
                         } else {
-                            let key = '';
-                            const eqIdx = line.indexOf('=');
-                            const colIdx = line.indexOf(':');
-                            if (eqIdx === -1 && colIdx === -1) {
-                                // key with empty value (technically valid per spec 4.4)
-                                key = trimmed;
-                            } else {
-                                // Extract key
-                                let sepIdx = eqIdx;
-                                if (eqIdx === -1) sepIdx = colIdx;
-                                else if (colIdx !== -1) sepIdx = Math.min(eqIdx, colIdx);
+                            seenKeys.set(normalizedKey, index);
+                        }
 
-                                key = line.substring(0, sepIdx).trim();
-                            }
+                        if (currentHasMetatype && key && !currentPropertyMap.has(key)) {
+                            markers.push(lineMarker(monaco.MarkerSeverity.Warning, index, line, t('editor.validation.unknownMetatypeProperty', { key })));
+                        }
 
-                            // An error, which blocks Save, as in the visual editor: the second value
-                            // silently replaced the first on reload. Compared regardless of case, as
-                            // Configuration Admin does, which refuses Foo and foo in one configuration.
-                            const normalizedKey = key.toLowerCase();
-                            if (seenKeys.has(normalizedKey)) {
-                                markers.push({
-                                    severity: monaco.MarkerSeverity.Error,
-                                    startLineNumber: index + 1,
-                                    startColumn: 1,
-                                    endLineNumber: index + 1,
-                                    endColumn: line.length + 1,
-                                    message: t('editor.validation.duplicateKeyAt', {
-                                        key,
-                                        line: seenKeys.get(normalizedKey) + 1,
-                                        interpolation: { escapeValue: false }
-                                    }),
-                                });
-                            } else {
-                                seenKeys.set(normalizedKey, index);
-                            }
-
-                            if (currentHasMetatype && key && !currentPropertyMap.has(key)) {
-                                markers.push({
-                                    severity: monaco.MarkerSeverity.Warning,
-                                    startLineNumber: index + 1,
-                                    startColumn: 1,
-                                    endLineNumber: index + 1,
-                                    endColumn: line.length + 1,
-                                    message: t('editor.validation.unknownMetatypeProperty', { key }),
-                                });
-                            }
-
-                            // Check if this new property initiates a continuation
-                            const slashCount = countTrailingBackslashes(line);
-                            if (slashCount % 2 === 1) {
-                                inContinuation = true;
-                            }
+                        // Check if this new property initiates a continuation
+                        if (countTrailingBackslashes(line) % 2 === 1) {
+                            inContinuation = true;
                         }
                     });
 
@@ -1179,10 +1121,10 @@ export const MonacoEditor = ({ value, onChange, onValidate, language = 'yaml', m
             range: new monaco.Range(range.lineNumber, range.startColumn, range.lineNumber, range.endColumn),
             options: {inlineClassName: MASKED_SECRET_CLASS}
         })));
-        if (!secretDecorationsRef.current) {
-            secretDecorationsRef.current = editor.createDecorationsCollection(decorations);
-        } else {
+        if (secretDecorationsRef.current) {
             secretDecorationsRef.current.set(decorations);
+        } else {
+            secretDecorationsRef.current = editor.createDecorationsCollection(decorations);
         }
     };
 
@@ -1208,7 +1150,6 @@ export const MonacoEditor = ({ value, onChange, onValidate, language = 'yaml', m
             return;
         }
 
-        const editor = editorRef.current;
         const completionProvider = monaco.languages.registerCompletionItemProvider(language, {
             triggerCharacters: language === 'yaml' ? [':', ' '] : ['=', ':', ' '],
             provideCompletionItems: (model, position, completionContext) => {
@@ -1239,9 +1180,7 @@ export const MonacoEditor = ({ value, onChange, onValidate, language = 'yaml', m
                         documentation: {
                             value: buildPropertyDocumentation(property, t)
                         },
-                        insertText: showFullLineInsert
-                            ? (language === 'yaml' ? getYamlInsertionText(property) : getInsertionText(property))
-                            : property.id,
+                        insertText: showFullLineInsert ? insertionTextFor(language, property) : property.id,
                         range: new monaco.Range(
                             position.lineNumber,
                             context.range.startColumn,
@@ -1369,10 +1308,8 @@ export const MonacoEditor = ({ value, onChange, onValidate, language = 'yaml', m
 
         // Find the start index of match[3] in the line
         // Robust way:
-        const fullMatch = match[0];
         const keyAndSep = match[1] + match[2];
         const startColumn = keyAndSep.length + 1; // 1-based
-        const endColumn = lineContent.length + 1;
 
         // But we want to encrypt 'valueTrimmed' or 'valuePart'?
         // Usually we want to encrypt the actual value content.
@@ -1392,7 +1329,7 @@ export const MonacoEditor = ({ value, onChange, onValidate, language = 'yaml', m
 
         try {
             const result = await osgiService.encrypt(valueTrimmed, filename);
-            if (result && result.encryptedValue) {
+            if (result?.encryptedValue) {
                 // The new ciphertext is not in the saved file, so the file-bound server decryption
                 // would refuse it until the file is saved. Remember the pair so the Decrypt button
                 // and the switch back to visual mode can still show the value.
@@ -1477,7 +1414,7 @@ export const MonacoEditor = ({ value, onChange, onValidate, language = 'yaml', m
         }
 
         const currentLine = model.getLineContent(position.lineNumber);
-        const insertionText = language === 'yaml' ? getYamlInsertionText(property) : getInsertionText(property);
+        const insertionText = insertionTextFor(language, property);
         const lineIsEmpty = currentLine.trim() === '';
         const text = lineIsEmpty ? insertionText : `\n${insertionText}`;
         const range = lineIsEmpty
@@ -1495,10 +1432,299 @@ export const MonacoEditor = ({ value, onChange, onValidate, language = 'yaml', m
 
     const showRawPropertyPanel = language === 'properties' || language === 'yaml';
 
+    // The toolbar's last button, which opens and closes the Metatype's properties.
+    const renderPropertyPanelToggle = () => {
+        let addPropertyTooltip = t('tooltip.addMetatypePropertyDisabled');
+        if (supportsMetatypeAssistance) {
+            addPropertyTooltip = panelShown ? t('tooltip.hideMetatypeProperties') : t('tooltip.addMetatypeProperty');
+        }
+        return (
+            <>
+                <RawToolbarDivider />
+                {/* A disclosure: it opens and closes the panel, and says which. */}
+                <RawToolbarButton
+                    dataCy="editor-add-metatype-property"
+                    // Named after the panel it opens: "Add Property" also named the
+                    // visual editor's button, which adds a row.
+                    label={t('editor.metatype.availableProperties')}
+                    icon={<Add style={TOOLBAR_BUTTON_ICON_STYLE} />}
+                    onClick={() => {
+                        if (!supportsMetatypeAssistance) {
+                            return;
+                        }
+                        if (panelShown) {
+                            closePropertyPanel();
+                        } else {
+                            openPropertyPanel();
+                        }
+                    }}
+                    disabled={!supportsMetatypeAssistance}
+                    aria-expanded={supportsMetatypeAssistance ? panelShown : undefined}
+                    // Only while the panel exists: it is not rendered when closed.
+                    aria-controls={panelShown ? propertyPanelId : undefined}
+                    tooltip={addPropertyTooltip}
+                    describeTooltip
+                />
+            </>
+        );
+    };
+
+    // The toolbar above the editor.
+    const renderToolbar = () => (
+        <div data-cy="raw-editor-toolbar" style={RAW_EDITOR_TOOLBAR_STYLE}>
+            <div style={RAW_EDITOR_TOOLBAR_GROUP_STYLE}>
+                <RawToolbarButton
+                    dataCy="raw-editor-undo"
+                    label={t('editor.button.undo')}
+                    icon={<Undo style={TOOLBAR_BUTTON_ICON_STYLE} />}
+                    onClick={handleUndo}
+                    tooltip={t('tooltip.undo')}
+                />
+                <RawToolbarButton
+                    dataCy="raw-editor-redo"
+                    label={t('editor.button.redo')}
+                    icon={<RotateRight style={TOOLBAR_BUTTON_ICON_STYLE} />}
+                    onClick={handleRedo}
+                    tooltip={t('tooltip.redo')}
+                />
+                <RawToolbarDivider />
+                <RawToolbarButton
+                    dataCy="raw-editor-format"
+                    label={t('editor.button.format')}
+                    icon={<Code style={TOOLBAR_BUTTON_ICON_STYLE} />}
+                    onClick={handleFormat}
+                    tooltip={t('tooltip.format')}
+                />
+                <RawToolbarDivider />
+                <RawToolbarButton
+                    dataCy="raw-editor-encrypt"
+                    label={t('editor.button.encrypt')}
+                    icon={<Lock style={TOOLBAR_BUTTON_ICON_STYLE} />}
+                    onClick={handleEncryptSelection}
+                    tooltip={t('tooltip.encryptSelection')}
+                    describeTooltip
+                />
+                <RawToolbarButton
+                    dataCy="raw-editor-decrypt"
+                    label={t('editor.button.decrypt')}
+                    icon={<Unlock style={TOOLBAR_BUTTON_ICON_STYLE} />}
+                    onClick={handleDecryptSelection}
+                    tooltip={t('tooltip.decryptSelection')}
+                    describeTooltip
+                />
+                <RawToolbarDivider />
+                <RawToolbarButton
+                    dataCy="raw-editor-toggle-secrets"
+                    dataState={secretsVisible ? 'visible' : 'masked'}
+                    label={secretsVisible ? t('editor.button.hideSecrets') : t('editor.button.showSecrets', { count: secretCount })}
+                    icon={secretsVisible ? <Hidden style={TOOLBAR_BUTTON_ICON_STYLE} /> : <Visibility style={TOOLBAR_BUTTON_ICON_STYLE} />}
+                    onClick={() => setSecretsVisible(visible => !visible)}
+                    disabled={secretCount === 0 && !secretsVisible}
+                    tooltip={secretsVisible ? t('tooltip.hideSecrets') : t('tooltip.showSecrets')}
+                    describeTooltip
+                />
+                <RawToolbarDivider />
+                <RawToolbarButton
+                    dataCy="raw-editor-tab-focus"
+                    dataState={tabMovesFocus ? 'on' : 'off'}
+                    label={t('editor.button.tabMovesFocus')}
+                    aria-pressed={tabMovesFocus}
+                    // aria-pressed is not drawn: on, the button is outlined and ticked, like
+                    // the current editor mode, so the state shows without a screen reader.
+                    variant={tabMovesFocus ? 'default' : 'ghost'}
+                    icon={tabMovesFocus ? <Check style={TOOLBAR_BUTTON_ICON_STYLE} /> : undefined}
+                    onClick={() => TabFocus.setTabFocusMode(!TabFocus.getTabFocusMode())}
+                    tooltip={t('tooltip.tabMovesFocus')}
+                    describeTooltip
+                />
+                {showRawPropertyPanel && renderPropertyPanelToggle()}
+            </div>
+
+        </div>
+    );
+
+    // The Metatype's properties, beside the editor or under it.
+    const renderPropertyPanel = () => (
+        <section
+            id={propertyPanelId}
+            data-cy="metatype-property-panel"
+            aria-labelledby={propertyPanelTitleId}
+            style={stacked ? { ...RAW_EDITOR_PANEL_STYLE, ...RAW_EDITOR_STACKED_PANEL_STYLE } : RAW_EDITOR_PANEL_STYLE}
+            onFocus={() => {
+                focusInPanelRef.current = true;
+            }}
+            onBlur={event => {
+                if (!event.currentTarget.contains(event.relatedTarget)) {
+                    focusInPanelRef.current = false;
+                }
+            }}
+        >
+            <div
+                style={{
+                    ...RAW_EDITOR_PANEL_SECTION_STYLE,
+                    display: 'flex',
+                    justifyContent: 'space-between',
+                    alignItems: 'flex-start',
+                    gap: '8px',
+                    borderBottom: `1px solid ${CHROME_TOKENS.panelBorderColor}`
+                }}
+            >
+                <div style={{ minWidth: 0, flex: 1 }}>
+                    <Typography component="h3" id={propertyPanelTitleId} variant="body" weight="bold" style={{ margin: 0 }}>{t('editor.metatype.availableProperties')}</Typography>
+                    {metatypeDefinition?.name && (
+                        <Typography variant="caption" color="textSecondary">{metatypeDefinition.name}</Typography>
+                    )}
+                </div>
+                {/* Its visible text is its whole name: "Hide" alone did not say what it hid. */}
+                <RawToolbarButton
+                    dataCy="raw-editor-hide-property-panel"
+                    label={t('editor.button.hideAvailableProperties')}
+                    onClick={() => closePropertyPanel({ returnFocus: true })}
+                />
+            </div>
+
+            <div style={RAW_EDITOR_PANEL_SECTION_STYLE}>
+                {metatypeDefinition?.description && (
+                    <Typography variant="caption" color="textSecondary" style={{ display: 'block', marginBottom: '12px' }}>
+                        {metatypeDefinition.description}
+                    </Typography>
+                )}
+
+                {/* Its placeholder was the field's only name (WCAG 1.3.1, 4.1.2). */}
+                <Typography component="label" htmlFor={propertySearchId} variant="caption" weight="bold" style={{ display: 'block', marginBottom: '4px' }}>
+                    {t('editor.metatype.searchLabel')}
+                </Typography>
+                <Input
+                    data-cy="raw-editor-property-search"
+                    id={propertySearchId}
+                    value={propertySearch}
+                    onChange={event => setPropertySearch(event.target.value)}
+                    onKeyDown={event => {
+                        if (event.key !== 'Enter') {
+                            return;
+                        }
+
+                        if (exactSearchMatch) {
+                            insertProperty(exactSearchMatch);
+                        } else if (filteredProperties.length === 1) {
+                            insertProperty(filteredProperties[0]);
+                        }
+                    }}
+                    placeholder={t('editor.metatype.searchPlaceholder')}
+                    aria-describedby={propertySearchHintId}
+                    style={RAW_EDITOR_SEARCH_STYLE}
+                />
+                <Typography id={propertySearchHintId} variant="caption" style={{ display: 'block', marginTop: '4px', color: 'var(--color-gray_dark)' }}>
+                    {t('editor.metatype.searchEnterHint')}
+                </Typography>
+                {/* Mounted with the panel, empty until a search: the count was never said, and
+                    "no results" mounted together with its text (WCAG 4.1.3). */}
+                <div role="status" /* NOSONAR S6819: an explicit live region; <output> is not announced as one by every screen reader */ data-cy="raw-editor-property-search-status" style={VISUALLY_HIDDEN_STYLE}>{searchStatus}</div>
+            </div>
+
+            <div style={{ ...RAW_EDITOR_PANEL_SECTION_STYLE, overflow: 'auto', minHeight: 0, display: 'flex', flexDirection: 'column', gap: '10px', paddingTop: 0 }}>
+                {filteredProperties.length === 0 && (
+                    <Typography variant="caption" color="textSecondary">
+                        {t('editor.metatype.noResults')}
+                    </Typography>
+                )}
+
+                {/* A list of cards, so its size and each card's position are said (WCAG 1.3.1).
+                    role="list" is not redundant: Safari drops the list semantics of a ul
+                    styled list-style: none. */}
+                <ul role="list" /* NOSONAR S6822: see above */ style={{ listStyle: 'none', margin: 0, padding: 0, display: 'flex', flexDirection: 'column', gap: '10px' }}>
+                {filteredProperties.map(property => {
+                    const alreadyPresent = existingKeys.has(property.id);
+                    const defaultValue = formatDefaultValue(property);
+
+                    return (
+                        <li data-cy={`metatype-property-card-${encodeURIComponent(property.id)}`} key={property.id} style={{
+                            border: '1px solid var(--color-gray_light40)',
+                            borderRadius: '6px',
+                            padding: '10px',
+                            background: alreadyPresent ? 'var(--color-gray_light20)' : '#fff'
+                        }}>
+                            <div style={{ display: 'flex', flexDirection: 'column', gap: '8px' }}>
+                                {/* A double click is a mouse shortcut for the Insert button below,
+                                    which the keyboard reaches. */}
+                                <div // NOSONAR S6848: a pointer shortcut, the button below is the control
+                                    style={{ minWidth: 0, cursor: alreadyPresent ? 'default' : 'pointer' }}
+                                    onDoubleClick={() => {
+                                        if (!alreadyPresent) {
+                                            insertProperty(property);
+                                        }
+                                    }}
+                                >
+                                    <Typography
+                                        variant="body"
+                                        weight="bold"
+                                        style={{ display: 'block', overflowWrap: 'anywhere', wordBreak: 'break-word' }}
+                                    >
+                                        {property.id}
+                                    </Typography>
+                                    {property.name && property.name !== property.id && (
+                                        <Typography
+                                            variant="caption"
+                                            color="textSecondary"
+                                            style={{ display: 'block', overflowWrap: 'anywhere', wordBreak: 'break-word' }}
+                                        >
+                                            {property.name}
+                                        </Typography>
+                                    )}
+                                </div>
+                                <div style={{ display: 'flex', justifyContent: 'flex-end' }}>
+                                    {/* Named after its property: every card's button was "Insert" (WCAG 2.4.6). */}
+                                    <Button
+                                        data-cy={`metatype-property-insert-${encodeURIComponent(property.id)}`}
+                                        label={alreadyPresent ? t('editor.metatype.alreadyPresent') : t('editor.metatype.insert')}
+                                        aria-label={alreadyPresent
+                                            ? t('editor.metatype.alreadyPresentNamed', { id: property.id, interpolation: { escapeValue: false } })
+                                            : t('editor.metatype.insertNamed', { id: property.id, interpolation: { escapeValue: false } })}
+                                        variant="ghost"
+                                        disabled={alreadyPresent}
+                                        onClick={() => insertProperty(property)}
+                                    />
+                                </div>
+                            </div>
+
+                            {property.description && (
+                                <Typography variant="caption" style={{ display: 'block', marginTop: '8px' }}>
+                                    {property.description}
+                                </Typography>
+                            )}
+
+                            <div style={{ display: 'flex', flexDirection: 'column', gap: '4px', marginTop: '8px' }}>
+                                {property.type && (
+                                    <Typography variant="caption" color="textSecondary">
+                                        {t('editor.metatype.type')}: {property.type}
+                                    </Typography>
+                                )}
+                                <Typography variant="caption" color="textSecondary">
+                                    {t('editor.metatype.optional')}: {property.optional ? t('editor.metatype.yes') : t('editor.metatype.no')}
+                                </Typography>
+                                {defaultValue && (
+                                    <Typography variant="caption" color="textSecondary">
+                                        {t('editor.metatype.default')}: {defaultValue}
+                                    </Typography>
+                                )}
+                                {Array.isArray(property.options) && property.options.length > 0 && (
+                                    <Typography variant="caption" color="textSecondary">
+                                        {t('editor.metatype.values')}: {property.options.map(option => option.label || option.value).join(', ')}
+                                    </Typography>
+                                )}
+                            </div>
+                        </li>
+                    );
+                })}
+                </ul>
+            </div>
+        </section>
+    );
+
     return (
         <div style={{ flex: 1, minHeight: 0, minWidth: 0, width: '100%', display: 'flex', flexDirection: 'column' }}>
             <style>{MASKED_SECRET_STYLE}</style>
-            <div role="status" data-cy="raw-editor-status" style={VISUALLY_HIDDEN_STYLE}>{editorStatus}</div>
+            <div role="status" /* NOSONAR S6819: an explicit live region; <output> is not announced as one by every screen reader */ data-cy="raw-editor-status" style={VISUALLY_HIDDEN_STYLE}>{editorStatus}</div>
             <div
                 ref={surfaceRef}
                 data-cy="raw-editor-surface"
@@ -1506,106 +1732,7 @@ export const MonacoEditor = ({ value, onChange, onValidate, language = 'yaml', m
                 style={stacked ? { ...RAW_EDITOR_SURFACE_STYLE, flexDirection: 'column' } : RAW_EDITOR_SURFACE_STYLE}
             >
                 <div style={stacked ? { ...RAW_EDITOR_MAIN_PANEL_STYLE, ...RAW_EDITOR_STACKED_MAIN_PANEL_STYLE } : RAW_EDITOR_MAIN_PANEL_STYLE}>
-                    <div data-cy="raw-editor-toolbar" style={RAW_EDITOR_TOOLBAR_STYLE}>
-                        <div style={RAW_EDITOR_TOOLBAR_GROUP_STYLE}>
-                            <RawToolbarButton
-                                dataCy="raw-editor-undo"
-                                label={t('editor.button.undo')}
-                                icon={<Undo style={TOOLBAR_BUTTON_ICON_STYLE} />}
-                                onClick={handleUndo}
-                                tooltip={t('tooltip.undo')}
-                            />
-                            <RawToolbarButton
-                                dataCy="raw-editor-redo"
-                                label={t('editor.button.redo')}
-                                icon={<RotateRight style={TOOLBAR_BUTTON_ICON_STYLE} />}
-                                onClick={handleRedo}
-                                tooltip={t('tooltip.redo')}
-                            />
-                            <RawToolbarDivider />
-                            <RawToolbarButton
-                                dataCy="raw-editor-format"
-                                label={t('editor.button.format')}
-                                icon={<Code style={TOOLBAR_BUTTON_ICON_STYLE} />}
-                                onClick={handleFormat}
-                                tooltip={t('tooltip.format')}
-                            />
-                            <RawToolbarDivider />
-                            <RawToolbarButton
-                                dataCy="raw-editor-encrypt"
-                                label={t('editor.button.encrypt')}
-                                icon={<Lock style={TOOLBAR_BUTTON_ICON_STYLE} />}
-                                onClick={handleEncryptSelection}
-                                tooltip={t('tooltip.encryptSelection')}
-                                describeTooltip
-                            />
-                            <RawToolbarButton
-                                dataCy="raw-editor-decrypt"
-                                label={t('editor.button.decrypt')}
-                                icon={<Unlock style={TOOLBAR_BUTTON_ICON_STYLE} />}
-                                onClick={handleDecryptSelection}
-                                tooltip={t('tooltip.decryptSelection')}
-                                describeTooltip
-                            />
-                            <RawToolbarDivider />
-                            <RawToolbarButton
-                                dataCy="raw-editor-toggle-secrets"
-                                dataState={secretsVisible ? 'visible' : 'masked'}
-                                label={secretsVisible ? t('editor.button.hideSecrets') : t('editor.button.showSecrets', { count: secretCount })}
-                                icon={secretsVisible ? <Hidden style={TOOLBAR_BUTTON_ICON_STYLE} /> : <Visibility style={TOOLBAR_BUTTON_ICON_STYLE} />}
-                                onClick={() => setSecretsVisible(visible => !visible)}
-                                disabled={secretCount === 0 && !secretsVisible}
-                                tooltip={secretsVisible ? t('tooltip.hideSecrets') : t('tooltip.showSecrets')}
-                                describeTooltip
-                            />
-                            <RawToolbarDivider />
-                            <RawToolbarButton
-                                dataCy="raw-editor-tab-focus"
-                                dataState={tabMovesFocus ? 'on' : 'off'}
-                                label={t('editor.button.tabMovesFocus')}
-                                aria-pressed={tabMovesFocus}
-                                // aria-pressed is not drawn: on, the button is outlined and ticked, like
-                                // the current editor mode, so the state shows without a screen reader.
-                                variant={tabMovesFocus ? 'default' : 'ghost'}
-                                icon={tabMovesFocus ? <Check style={TOOLBAR_BUTTON_ICON_STYLE} /> : undefined}
-                                onClick={() => TabFocus.setTabFocusMode(!TabFocus.getTabFocusMode())}
-                                tooltip={t('tooltip.tabMovesFocus')}
-                                describeTooltip
-                            />
-                            {showRawPropertyPanel && (
-                                <>
-                                    <RawToolbarDivider />
-                                    {/* A disclosure: it opens and closes the panel, and says which. */}
-                                    <RawToolbarButton
-                                        dataCy="editor-add-metatype-property"
-                                        // Named after the panel it opens: "Add Property" also named the
-                                        // visual editor's button, which adds a row.
-                                        label={t('editor.metatype.availableProperties')}
-                                        icon={<Add style={TOOLBAR_BUTTON_ICON_STYLE} />}
-                                        onClick={() => {
-                                            if (!supportsMetatypeAssistance) {
-                                                return;
-                                            }
-                                            if (panelShown) {
-                                                closePropertyPanel();
-                                            } else {
-                                                openPropertyPanel();
-                                            }
-                                        }}
-                                        disabled={!supportsMetatypeAssistance}
-                                        aria-expanded={supportsMetatypeAssistance ? panelShown : undefined}
-                                        // Only while the panel exists: it is not rendered when closed.
-                                        aria-controls={panelShown ? propertyPanelId : undefined}
-                                        tooltip={!supportsMetatypeAssistance
-                                            ? t('tooltip.addMetatypePropertyDisabled')
-                                            : (panelShown ? t('tooltip.hideMetatypeProperties') : t('tooltip.addMetatypeProperty'))}
-                                        describeTooltip
-                                    />
-                                </>
-                            )}
-                        </div>
-
-                    </div>
+                    {renderToolbar()}
 
                     {/* The editor sits 2px inside its canvas, whose focus ring (index.jsx) draws in that band:
                         on Monaco itself, its own layers painted over any outline. */}
@@ -1624,179 +1751,41 @@ export const MonacoEditor = ({ value, onChange, onValidate, language = 'yaml', m
                     </div>
                 </div>
 
-                {panelShown && (
-                    <section
-                        id={propertyPanelId}
-                        data-cy="metatype-property-panel"
-                        aria-labelledby={propertyPanelTitleId}
-                        style={stacked ? { ...RAW_EDITOR_PANEL_STYLE, ...RAW_EDITOR_STACKED_PANEL_STYLE } : RAW_EDITOR_PANEL_STYLE}
-                        onFocus={() => {
-                            focusInPanelRef.current = true;
-                        }}
-                        onBlur={event => {
-                            if (!event.currentTarget.contains(event.relatedTarget)) {
-                                focusInPanelRef.current = false;
-                            }
-                        }}
-                    >
-                        <div
-                            style={{
-                                ...RAW_EDITOR_PANEL_SECTION_STYLE,
-                                display: 'flex',
-                                justifyContent: 'space-between',
-                                alignItems: 'flex-start',
-                                gap: '8px',
-                                borderBottom: `1px solid ${CHROME_TOKENS.panelBorderColor}`
-                            }}
-                        >
-                            <div style={{ minWidth: 0, flex: 1 }}>
-                                <Typography component="h3" id={propertyPanelTitleId} variant="body" weight="bold" style={{ margin: 0 }}>{t('editor.metatype.availableProperties')}</Typography>
-                                {metatypeDefinition?.name && (
-                                    <Typography variant="caption" color="textSecondary">{metatypeDefinition.name}</Typography>
-                                )}
-                            </div>
-                            {/* Its visible text is its whole name: "Hide" alone did not say what it hid. */}
-                            <RawToolbarButton
-                                dataCy="raw-editor-hide-property-panel"
-                                label={t('editor.button.hideAvailableProperties')}
-                                onClick={() => closePropertyPanel({ returnFocus: true })}
-                            />
-                        </div>
-
-                        <div style={RAW_EDITOR_PANEL_SECTION_STYLE}>
-                            {metatypeDefinition?.description && (
-                                <Typography variant="caption" color="textSecondary" style={{ display: 'block', marginBottom: '12px' }}>
-                                    {metatypeDefinition.description}
-                                </Typography>
-                            )}
-
-                            {/* Its placeholder was the field's only name (WCAG 1.3.1, 4.1.2). */}
-                            <Typography component="label" htmlFor={propertySearchId} variant="caption" weight="bold" style={{ display: 'block', marginBottom: '4px' }}>
-                                {t('editor.metatype.searchLabel')}
-                            </Typography>
-                            <Input
-                                data-cy="raw-editor-property-search"
-                                id={propertySearchId}
-                                value={propertySearch}
-                                onChange={event => setPropertySearch(event.target.value)}
-                                onKeyDown={event => {
-                                    if (event.key !== 'Enter') {
-                                        return;
-                                    }
-
-                                    if (exactSearchMatch) {
-                                        insertProperty(exactSearchMatch);
-                                    } else if (filteredProperties.length === 1) {
-                                        insertProperty(filteredProperties[0]);
-                                    }
-                                }}
-                                placeholder={t('editor.metatype.searchPlaceholder')}
-                                aria-describedby={propertySearchHintId}
-                                style={RAW_EDITOR_SEARCH_STYLE}
-                            />
-                            <Typography id={propertySearchHintId} variant="caption" style={{ display: 'block', marginTop: '4px', color: 'var(--color-gray_dark)' }}>
-                                {t('editor.metatype.searchEnterHint')}
-                            </Typography>
-                            {/* Mounted with the panel, empty until a search: the count was never said, and
-                                "no results" mounted together with its text (WCAG 4.1.3). */}
-                            <div role="status" data-cy="raw-editor-property-search-status" style={VISUALLY_HIDDEN_STYLE}>{searchStatus}</div>
-                        </div>
-
-                        <div style={{ ...RAW_EDITOR_PANEL_SECTION_STYLE, overflow: 'auto', minHeight: 0, display: 'flex', flexDirection: 'column', gap: '10px', paddingTop: 0 }}>
-                            {filteredProperties.length === 0 && (
-                                <Typography variant="caption" color="textSecondary">
-                                    {t('editor.metatype.noResults')}
-                                </Typography>
-                            )}
-
-                            {/* A list of cards, so its size and each card's position are said (WCAG 1.3.1). */}
-                            <ul role="list" style={{ listStyle: 'none', margin: 0, padding: 0, display: 'flex', flexDirection: 'column', gap: '10px' }}>
-                            {filteredProperties.map(property => {
-                                const alreadyPresent = existingKeys.has(property.id);
-                                const defaultValue = formatDefaultValue(property);
-
-                                return (
-                                    <li data-cy={`metatype-property-card-${encodeURIComponent(property.id)}`} key={property.id} style={{
-                                        border: '1px solid var(--color-gray_light40)',
-                                        borderRadius: '6px',
-                                        padding: '10px',
-                                        background: alreadyPresent ? 'var(--color-gray_light20)' : '#fff'
-                                    }}>
-                                        <div style={{ display: 'flex', flexDirection: 'column', gap: '8px' }}>
-                                            <div
-                                                style={{ minWidth: 0, cursor: alreadyPresent ? 'default' : 'pointer' }}
-                                                onDoubleClick={() => {
-                                                    if (!alreadyPresent) {
-                                                        insertProperty(property);
-                                                    }
-                                                }}
-                                            >
-                                                <Typography
-                                                    variant="body"
-                                                    weight="bold"
-                                                    style={{ display: 'block', overflowWrap: 'anywhere', wordBreak: 'break-word' }}
-                                                >
-                                                    {property.id}
-                                                </Typography>
-                                                {property.name && property.name !== property.id && (
-                                                    <Typography
-                                                        variant="caption"
-                                                        color="textSecondary"
-                                                        style={{ display: 'block', overflowWrap: 'anywhere', wordBreak: 'break-word' }}
-                                                    >
-                                                        {property.name}
-                                                    </Typography>
-                                                )}
-                                            </div>
-                                            <div style={{ display: 'flex', justifyContent: 'flex-end' }}>
-                                                {/* Named after its property: every card's button was "Insert" (WCAG 2.4.6). */}
-                                                <Button
-                                                    data-cy={`metatype-property-insert-${encodeURIComponent(property.id)}`}
-                                                    label={alreadyPresent ? t('editor.metatype.alreadyPresent') : t('editor.metatype.insert')}
-                                                    aria-label={alreadyPresent
-                                                        ? t('editor.metatype.alreadyPresentNamed', { id: property.id, interpolation: { escapeValue: false } })
-                                                        : t('editor.metatype.insertNamed', { id: property.id, interpolation: { escapeValue: false } })}
-                                                    variant="ghost"
-                                                    disabled={alreadyPresent}
-                                                    onClick={() => insertProperty(property)}
-                                                />
-                                            </div>
-                                        </div>
-
-                                        {property.description && (
-                                            <Typography variant="caption" style={{ display: 'block', marginTop: '8px' }}>
-                                                {property.description}
-                                            </Typography>
-                                        )}
-
-                                        <div style={{ display: 'flex', flexDirection: 'column', gap: '4px', marginTop: '8px' }}>
-                                            {property.type && (
-                                                <Typography variant="caption" color="textSecondary">
-                                                    {t('editor.metatype.type')}: {property.type}
-                                                </Typography>
-                                            )}
-                                            <Typography variant="caption" color="textSecondary">
-                                                {t('editor.metatype.optional')}: {property.optional ? t('editor.metatype.yes') : t('editor.metatype.no')}
-                                            </Typography>
-                                            {defaultValue && (
-                                                <Typography variant="caption" color="textSecondary">
-                                                    {t('editor.metatype.default')}: {defaultValue}
-                                                </Typography>
-                                            )}
-                                            {Array.isArray(property.options) && property.options.length > 0 && (
-                                                <Typography variant="caption" color="textSecondary">
-                                                    {t('editor.metatype.values')}: {property.options.map(option => option.label || option.value).join(', ')}
-                                                </Typography>
-                                            )}
-                                        </div>
-                                    </li>
-                                );
-                            })}
-                            </ul>
-                        </div>
-                    </section>
-                )}
+                {panelShown && renderPropertyPanel()}
             </div>
         </div>
     );
+};
+
+RawToolbarButton.propTypes = {
+    dataCy: PropTypes.string,
+    dataState: PropTypes.string,
+    tooltip: PropTypes.node,
+    describeTooltip: PropTypes.bool
+};
+
+MonacoEditor.propTypes = {
+    value: PropTypes.string,
+    onChange: PropTypes.func.isRequired,
+    onValidate: PropTypes.func,
+    // A Monaco language id: 'yaml' and 'properties' get validation and the Metatype's assistance.
+    language: PropTypes.string,
+    metatypeDefinition: PropTypes.shape({
+        name: PropTypes.string,
+        description: PropTypes.string,
+        properties: PropTypes.arrayOf(PropTypes.shape({
+            id: PropTypes.string,
+            name: PropTypes.string,
+            description: PropTypes.string,
+            type: PropTypes.string,
+            cardinality: PropTypes.number,
+            optional: PropTypes.bool,
+            defaultValues: PropTypes.arrayOf(PropTypes.string),
+            options: PropTypes.arrayOf(PropTypes.shape({
+                label: PropTypes.string,
+                value: PropTypes.string
+            }))
+        }))
+    }),
+    filename: PropTypes.string
 };

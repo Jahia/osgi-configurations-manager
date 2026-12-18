@@ -1,5 +1,6 @@
 package org.jahia.modules.osgiconfigmanager.admin;
 
+import org.osgi.framework.InvalidSyntaxException;
 import org.osgi.service.cm.Configuration;
 import org.osgi.service.cm.ConfigurationAdmin;
 import org.osgi.service.cm.ConfigurationPlugin;
@@ -9,6 +10,7 @@ import org.osgi.service.component.annotations.Reference;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 
+import java.io.IOException;
 import java.util.Collections;
 import java.util.Dictionary;
 
@@ -80,33 +82,42 @@ public class EncryptedConfigurationsRedelivery {
         }
         int redelivered = 0;
         for (Configuration configuration : configurations) {
-            String pid = configuration.getPid();
-            long changeCount = configuration.getChangeCount();
-            Dictionary<String, Object> properties = configuration.getProperties();
-            if (OsgiConfigService.SELF_CONFIG_PID.equals(pid) || !holdsEnvelope(properties)) {
-                continue;
-            }
-            Object file = properties.get(EnvelopeBinding.FILEINSTALL_FILENAME);
-            if (file != null && skippedFiles.contains(fileNameOf(String.valueOf(file)))) {
-                continue;
-            }
-            try {
-                // Changed since it was read (FileInstall, an administrator, the cluster): that
-                // update was delivered through the plugin already, and writing back the copy read
-                // above would revert it, on disk and on the other nodes.
-                if (changedSince(configurationAdmin, pid, changeCount)) {
-                    LOGGER.info("Configuration {} changed while being delivered again; left as is", pid);
-                    continue;
-                }
-                // The stored properties themselves (the plugin does not touch getProperties()),
-                // felix.fileinstall.filename included so the configuration stays bound to its file.
-                configuration.update(properties);
+            if (redeliverOne(configurationAdmin, configuration, skippedFiles)) {
                 redelivered++;
-            } catch (Exception e) {
-                LOGGER.error("Could not deliver configuration {} again through the decryption plugin", pid, e);
             }
         }
         return redelivered;
+    }
+
+    /** Writes back one configuration if it holds an envelope; whether it did. */
+    private static boolean redeliverOne(ConfigurationAdmin configurationAdmin, Configuration configuration,
+                                        java.util.Set<String> skippedFiles) {
+        String pid = configuration.getPid();
+        long changeCount = configuration.getChangeCount();
+        Dictionary<String, Object> properties = configuration.getProperties();
+        if (OsgiConfigService.SELF_CONFIG_PID.equals(pid) || !holdsEnvelope(properties)) {
+            return false;
+        }
+        Object file = properties.get(EnvelopeBinding.FILEINSTALL_FILENAME);
+        if (file != null && skippedFiles.contains(fileNameOf(String.valueOf(file)))) {
+            return false;
+        }
+        try {
+            // Changed since it was read (FileInstall, an administrator, the cluster): that
+            // update was delivered through the plugin already, and writing back the copy read
+            // above would revert it, on disk and on the other nodes.
+            if (changedSince(configurationAdmin, pid, changeCount)) {
+                LOGGER.info("Configuration {} changed while being delivered again; left as is", pid);
+                return false;
+            }
+            // The stored properties themselves (the plugin does not touch getProperties()),
+            // felix.fileinstall.filename included so the configuration stays bound to its file.
+            configuration.update(properties);
+            return true;
+        } catch (Exception e) {
+            LOGGER.error("Could not deliver configuration {} again through the decryption plugin", pid, e);
+            return false;
+        }
     }
 
     private static String fileNameOf(String path) {
@@ -115,7 +126,8 @@ public class EncryptedConfigurationsRedelivery {
     }
 
     /** Whether the configuration's change count moved, read again from Configuration Admin. */
-    static boolean changedSince(ConfigurationAdmin configurationAdmin, String pid, long changeCount) throws Exception {
+    static boolean changedSince(ConfigurationAdmin configurationAdmin, String pid, long changeCount)
+            throws IOException, InvalidSyntaxException {
         Configuration[] current = configurationAdmin.listConfigurations("(service.pid=" + escapeFilterValue(pid) + ")");
         return current == null || current.length == 0 || current[0].getChangeCount() != changeCount;
     }

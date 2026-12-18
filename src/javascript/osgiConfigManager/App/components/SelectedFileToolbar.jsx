@@ -1,4 +1,5 @@
 import React from 'react';
+import PropTypes from 'prop-types';
 import {WithTooltip} from './WithTooltip';
 import {configFileKind, isDisabledFile} from '../utils/configIdentity';
 import {
@@ -111,7 +112,7 @@ export const SelectedFileToolbar = ({
                 // Two pressed/unpressed buttons rather than Moonstone's Dropdown: its menu opened on
                 // Enter but kept the focus on the trigger, so the mode could not be changed from the
                 // keyboard (WCAG 2.1.1), and the trigger was announced as a listbox (4.1.2).
-                <div
+                <div // NOSONAR S6819: a group of two toggle buttons, not a <fieldset> of form fields
                     data-cy="editor-mode-toggle"
                     data-mode={currentMode}
                     data-loading={isLoadingFile ? 'true' : 'false'}
@@ -142,4 +143,20 @@ export const SelectedFileToolbar = ({
             )}
         </div>
     );
+};
+
+SelectedFileToolbar.propTypes = {
+    selectedFile: PropTypes.shape({
+        name: PropTypes.string.isRequired,
+        enabled: PropTypes.bool
+    }).isRequired,
+    canMarkAsDefault: PropTypes.bool,
+    configState: PropTypes.string,
+    isRawMode: PropTypes.bool,
+    onToggleFile: PropTypes.func.isRequired,
+    onMarkAsDefault: PropTypes.func.isRequired,
+    onDownloadFile: PropTypes.func.isRequired,
+    onDeleteFile: PropTypes.func.isRequired,
+    onSetEditorMode: PropTypes.func.isRequired,
+    isLoadingFile: PropTypes.bool
 };

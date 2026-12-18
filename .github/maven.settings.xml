@@ -1,0 +1,18 @@
+<?xml version="1.0"?>
+<!-- Read by jahia/jahia-modules-action/sonar-analysis (ci.yml). The module builds from the public
+     repositories its pom declares, so only the SonarQube server and token are set here, from the
+     SONAR_URL and SONAR_TOKEN secrets the action exports. -->
+<settings>
+    <profiles>
+        <profile>
+            <id>sonar</id>
+            <activation>
+                <activeByDefault>true</activeByDefault>
+            </activation>
+            <properties>
+                <sonar.host.url>${env.SONAR_URL}</sonar.host.url>
+                <sonar.token>${env.SONAR_TOKEN}</sonar.token>
+            </properties>
+        </profile>
+    </profiles>
+</settings>

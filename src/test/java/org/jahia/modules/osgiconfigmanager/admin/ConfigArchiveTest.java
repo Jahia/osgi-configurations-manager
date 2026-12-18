@@ -15,6 +15,8 @@ import java.nio.file.Path;
 import java.util.Base64;
 import java.util.List;
 import java.util.Map;
+import java.util.regex.Matcher;
+import java.util.regex.Pattern;
 
 import static org.junit.jupiter.api.Assertions.assertArrayEquals;
 import static org.junit.jupiter.api.Assertions.assertEquals;
@@ -469,6 +471,30 @@ class ConfigArchiveTest {
         assertEquals(ConfigArchive.OLDER, ConfigArchive.compareJahiaVersions("8.2.3.2", "8.2.2.3"));
         assertEquals(ConfigArchive.NEWER, ConfigArchive.compareJahiaVersions("8.2.2.3", "8.2.3.0"));
         assertEquals(ConfigArchive.NEWER, ConfigArchive.compareJahiaVersions("8.2.3", "8.2.3.1"));
+    }
+
+    @Test
+    @DisplayName("a version's numbers are read as the former ^\\d+(?:\\.\\d+)* pattern read them")
+    void readsVersionNumbersAsThePattern() {
+        // The reading before Sonar java:S5998, kept here as the reference.
+        Pattern reference = Pattern.compile("^(\\d+(?:\\.\\d+)*)");
+        String[] versions = {"8.2.3.2", "8.2.3.2-SNAPSHOT", " 8.2.3 ", "8", "8.", "8..2", "8.2.", ".8.2", "v8.2", "",
+                "  ", "8.2a.3", "8.2.3.4.5.6", "08.002", "1.2.99999999999", "99999999999.1", "8.2\n3", "١٢.٣"};
+        for (String version : versions) {
+            Matcher matcher = reference.matcher(version.trim());
+            int[] expected = new int[0];
+            if (matcher.find()) {
+                try {
+                    expected = java.util.Arrays.stream(matcher.group(1).split("\\.")).mapToInt(Integer::parseInt).toArray();
+                } catch (NumberFormatException e) {
+                    expected = new int[0];
+                }
+            }
+            assertArrayEquals(expected, ConfigArchive.numbers(version), version);
+        }
+        assertEquals(ConfigArchive.DIFFERENT, ConfigArchive.compareJahiaVersions("dev", "8.2.3.2"));
+        assertEquals(ConfigArchive.SAME, ConfigArchive.compareJahiaVersions("dev", "dev"));
+        assertEquals(100_000, ConfigArchive.numbers("1" + ".1".repeat(99_999)).length, "no stack overflow on a long version");
     }
 
     @Test

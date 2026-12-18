@@ -12,7 +12,9 @@ import java.util.Collections;
  * means absolute server paths, so every failure is translated into this type first (see
  * {@link OsgiConfigGqlSupport#translate}).</p>
  */
-public class OsgiConfigGqlException extends BaseGqlClientException {
+// The depth of the hierarchy is graphql-java's: extending BaseGqlClientException is what lets the
+// provider hand this exception, and only this one, to the client.
+public class OsgiConfigGqlException extends BaseGqlClientException { // NOSONAR java:S110
 
     private static final long serialVersionUID = 1L;
 

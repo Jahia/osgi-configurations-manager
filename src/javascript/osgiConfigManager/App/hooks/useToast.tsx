@@ -1,4 +1,4 @@
-import React, { useState, useCallback, createContext, useContext, ReactNode, useRef, useEffect, useLayoutEffect } from 'react';
+import React, { useState, useCallback, createContext, useContext, ReactNode, useRef, useEffect, useLayoutEffect, useMemo } from 'react';
 import { Button, Close, Typography, Check } from '@jahia/moonstone';
 import { useTranslation } from 'react-i18next';
 import { SEVERITY_STYLES, VISUALLY_HIDDEN_STYLE as HIDDEN } from '../components/AppChrome';
@@ -22,6 +22,9 @@ interface Announcement {
 }
 
 type Corner = 'bottom-right' | 'bottom-left' | 'top-left' | 'top-right';
+
+// What globalThis.setTimeout returns: a number in the browser, an object under Node's typings.
+type TimerId = ReturnType<typeof globalThis.setTimeout>;
 
 interface ToastContextType {
     // Each returns the notification's id, for dismiss.
@@ -55,7 +58,26 @@ const autoDismissDelay = (message: string, type: ToastType): number | null => {
     return Math.min(20000, Math.max(8000, 4000 + message.length * 60));
 };
 
+// No duration: the delay that suits the message. A null duration: no timer at all, which is why
+// this is not `duration ?? ...`.
+const dismissDelay = (message: string, type: ToastType, duration?: number | null): number | null => {
+    if (duration === undefined) {
+        return autoDismissDelay(message, type);
+    }
+    return duration;
+};
+
 const isPersistent = (toast: ToastMessage) => toast.type === 'error' || toast.type === 'warning';
+
+// State updaters, out of the component: inside it, they nested functions five deep.
+const withoutAnnouncement = (id: number) => (previous: Announcement[]) => previous.filter(item => item.id !== id);
+const withoutAnnouncementsOf = (toastId: number) => (previous: Announcement[]) => previous.filter(item => item.toastId !== toastId);
+
+// The id of the notification card that holds an element, or null.
+const toastIdOf = (element: Element | null): number | null => {
+    const card = element?.closest?.<HTMLElement>('[data-toast-id]');
+    return card ? Number(card.dataset.toastId) : null;
+};
 
 const cornerStyle = (corner: Corner): React.CSSProperties => {
     const [vertical, horizontal] = corner.split('-') as ['top' | 'bottom', 'left' | 'right'];
@@ -108,8 +130,8 @@ const overlapArea = (a: { left: number; top: number; right: number; bottom: numb
 
 // Where the stack would be in a corner, at its current size.
 const rectAt = (corner: Corner, width: number, height: number) => {
-    const viewportWidth = document.documentElement.clientWidth || window.innerWidth;
-    const viewportHeight = document.documentElement.clientHeight || window.innerHeight;
+    const viewportWidth = document.documentElement.clientWidth || globalThis.innerWidth;
+    const viewportHeight = document.documentElement.clientHeight || globalThis.innerHeight;
     const left = corner.endsWith('right') ? viewportWidth - EDGE - width : EDGE;
     const top = corner.startsWith('bottom') ? viewportHeight - EDGE - height : EDGE;
     return { left, top, right: left + width, bottom: top + height };
@@ -135,9 +157,9 @@ export const ToastProvider: React.FC<{ children: ReactNode }> = ({ children }) =
     const stackRef = useRef<HTMLDivElement>(null);
     // One timer per notification. While the pointer or the focus is in the stack, all of them stop,
     // and restart with what each had left.
-    const timersRef = useRef(new Map<number, { timeout: number | null; deadline: number | null; remaining: number | null }>());
+    const timersRef = useRef(new Map<number, { timeout: TimerId | null; deadline: number | null; remaining: number | null }>());
     const pausedRef = useRef(false);
-    const announcementTimersRef = useRef(new Set<number>());
+    const announcementTimersRef = useRef(new Set<TimerId>());
     const returnFocusRef = useRef<HTMLElement | null>(null);
     const placementFrameRef = useRef<number | null>(null);
 
@@ -151,19 +173,19 @@ export const ToastProvider: React.FC<{ children: ReactNode }> = ({ children }) =
     const removeToast = useCallback((id: number) => {
         const timer = timersRef.current.get(id);
         if (timer?.timeout) {
-            window.clearTimeout(timer.timeout);
+            globalThis.clearTimeout(timer.timeout);
         }
         timersRef.current.delete(id);
         commit(toastsRef.current.filter(toast => toast.id !== id));
-        setAnnouncements(previous => previous.filter(announcement => announcement.toastId !== id));
+        setAnnouncements(withoutAnnouncementsOf(id));
     }, []);
 
     const startTimer = useCallback((id: number, delay: number) => {
-        const timeout = window.setTimeout(() => removeToast(id), delay);
+        const timeout = globalThis.setTimeout(() => removeToast(id), delay);
         timersRef.current.set(id, { timeout, deadline: Date.now() + delay, remaining: null });
     }, [removeToast]);
 
-    const focusInsideStack = () => Boolean(hostRef.current && hostRef.current.contains(document.activeElement));
+    const focusInsideStack = () => Boolean(hostRef.current?.contains(document.activeElement));
 
     const notify = useCallback((message: string, type: ToastType = 'info', duration?: number | null) => {
         idRef.current += 1;
@@ -173,17 +195,16 @@ export const ToastProvider: React.FC<{ children: ReactNode }> = ({ children }) =
         // Over the limit, the oldest goes, but not the one holding the focus, and an error or a
         // warning only when nothing else can.
         while (next.length > MAX_TOASTS) {
-            const focusedCard = document.activeElement?.closest?.('[data-toast-id]');
-            const focusedId = focusedCard ? Number(focusedCard.getAttribute('data-toast-id')) : null;
+            const focusedId = toastIdOf(document.activeElement);
             const candidates = next.filter(item => item.id !== toast.id && item.id !== focusedId);
             const evicted = candidates.find(item => !isPersistent(item)) || candidates[0] || next[0];
             const timer = timersRef.current.get(evicted.id);
             if (timer?.timeout) {
-                window.clearTimeout(timer.timeout);
+                globalThis.clearTimeout(timer.timeout);
             }
             timersRef.current.delete(evicted.id);
             next = next.filter(item => item.id !== evicted.id);
-            setAnnouncements(previous => previous.filter(announcement => announcement.toastId !== evicted.id));
+            setAnnouncements(withoutAnnouncementsOf(evicted.id));
         }
         commit(next);
 
@@ -192,13 +213,13 @@ export const ToastProvider: React.FC<{ children: ReactNode }> = ({ children }) =
         const prefix = type === 'success' ? '' : t(`banner.prefix.${type}`);
         const announcement: Announcement = { id: toast.id, toastId: toast.id, text: prefix ? `${prefix} ${message}` : message, assertive: type === 'error' };
         setAnnouncements(previous => [...previous, announcement]);
-        const announcementTimer = window.setTimeout(() => {
+        const announcementTimer = globalThis.setTimeout(() => {
             announcementTimersRef.current.delete(announcementTimer);
-            setAnnouncements(previous => previous.filter(item => item.id !== announcement.id));
+            setAnnouncements(withoutAnnouncement(announcement.id));
         }, ANNOUNCEMENT_LIFETIME_MS);
         announcementTimersRef.current.add(announcementTimer);
 
-        const delay = duration === undefined ? autoDismissDelay(message, type) : duration;
+        const delay = dismissDelay(message, type, duration);
         if (delay !== null) {
             if (pausedRef.current) {
                 timersRef.current.set(toast.id, { timeout: null, deadline: null, remaining: delay });
@@ -218,8 +239,8 @@ export const ToastProvider: React.FC<{ children: ReactNode }> = ({ children }) =
     const dismiss = useCallback((id: number) => {
         const host = hostRef.current;
         const card = host?.querySelector(`[data-toast-id="${id}"]`);
-        if (card && card.contains(document.activeElement)) {
-            const cards = Array.from(host!.querySelectorAll('[data-toast-id]'));
+        if (card?.contains(document.activeElement)) {
+            const cards = Array.from(host.querySelectorAll('[data-toast-id]'));
             const index = cards.indexOf(card);
             const neighbour = cards[index + 1] || cards[index - 1];
             const neighbourButton = neighbour?.querySelector('button') as HTMLElement | null;
@@ -228,7 +249,7 @@ export const ToastProvider: React.FC<{ children: ReactNode }> = ({ children }) =
             } else {
                 const previous = returnFocusRef.current;
                 returnFocusRef.current = null;
-                if (previous && previous.isConnected) {
+                if (previous?.isConnected) {
                     previous.focus();
                 } else {
                     (document.activeElement as HTMLElement | null)?.blur();
@@ -242,7 +263,7 @@ export const ToastProvider: React.FC<{ children: ReactNode }> = ({ children }) =
         pausedRef.current = true;
         timersRef.current.forEach((timer, id) => {
             if (timer.timeout && timer.deadline !== null) {
-                window.clearTimeout(timer.timeout);
+                globalThis.clearTimeout(timer.timeout);
                 timersRef.current.set(id, { timeout: null, deadline: null, remaining: Math.max(timer.deadline - Date.now(), 0) });
             }
         });
@@ -285,14 +306,12 @@ export const ToastProvider: React.FC<{ children: ReactNode }> = ({ children }) =
         }
         const leastCovering = CORNERS.reduce((best, candidate) => (
             overlapArea(rectAt(candidate, width, height), ring) < overlapArea(rectAt(best, width, height), ring) ? candidate : best
-        ));
+        ), CORNERS[0]);
         setCorner(leastCovering);
     }, []);
 
     const schedulePlacement = useCallback(() => {
-        if (placementFrameRef.current === null) {
-            placementFrameRef.current = window.requestAnimationFrame(updatePlacement);
-        }
+        placementFrameRef.current ??= globalThis.requestAnimationFrame(updatePlacement);
     }, [updatePlacement]);
 
     const hasToasts = toasts.length > 0;
@@ -303,7 +322,7 @@ export const ToastProvider: React.FC<{ children: ReactNode }> = ({ children }) =
         }
         // The focus can move without a focusin: a listbox's active option, the editor's caret, a
         // scrolled field.
-        const events: Array<[EventTarget, string]> = [[document, 'focusin'], [document, 'keyup'], [document, 'scroll'], [window, 'resize']];
+        const events: Array<[EventTarget, string]> = [[document, 'focusin'], [document, 'keyup'], [document, 'scroll'], [globalThis, 'resize']];
         events.forEach(([target, type]) => target.addEventListener(type, schedulePlacement, true));
         return () => events.forEach(([target, type]) => target.removeEventListener(type, schedulePlacement, true));
     }, [hasToasts, schedulePlacement]);
@@ -316,12 +335,17 @@ export const ToastProvider: React.FC<{ children: ReactNode }> = ({ children }) =
     }, [toasts, hasToasts, updatePlacement]);
 
     useEffect(() => () => {
-        timersRef.current.forEach(timer => timer.timeout && window.clearTimeout(timer.timeout));
-        announcementTimersRef.current.forEach(timer => window.clearTimeout(timer));
+        timersRef.current.forEach(timer => timer.timeout && globalThis.clearTimeout(timer.timeout));
+        announcementTimersRef.current.forEach(timer => globalThis.clearTimeout(timer));
         if (placementFrameRef.current !== null) {
-            window.cancelAnimationFrame(placementFrameRef.current);
+            globalThis.cancelAnimationFrame(placementFrameRef.current);
         }
     }, []);
+
+    const contextValue = useMemo(
+        () => ({ notify, success, error, warning, dismiss }),
+        [notify, success, error, warning, dismiss]
+    );
 
     const announcementsOf = (assertive: boolean) => announcements
         .filter(announcement => announcement.assertive === assertive)
@@ -334,9 +358,11 @@ export const ToastProvider: React.FC<{ children: ReactNode }> = ({ children }) =
     // role="alert" was hidden with the rest. The module's dialogs leave these two regions out of
     // inert, and make the stack inert like the rest of the page.
     return (
-        <ToastContext.Provider value={{ notify, success, error, warning, dismiss }}>
+        <ToastContext.Provider value={contextValue}>
             {children}
-            <div
+            {/* Not interactive itself: it pauses the timers while the pointer or the focus is in the
+                stack, and hands Escape to the card that has the focus, whose own button closes it. */}
+            <div // NOSONAR: see above
                 ref={hostRef}
                 data-cy="toast-host"
                 onMouseEnter={pause}
@@ -349,25 +375,29 @@ export const ToastProvider: React.FC<{ children: ReactNode }> = ({ children }) =
                 }}
                 onBlur={event => {
                     if (!event.currentTarget.contains(event.relatedTarget as Node | null)) {
-                        window.setTimeout(resume, 0);
+                        globalThis.setTimeout(resume, 0);
                     }
                 }}
                 onKeyDown={event => {
-                    const card = (event.target as Element).closest?.('[data-toast-id]');
-                    if (event.key === 'Escape' && card) {
+                    const cardId = toastIdOf(event.target as Element);
+                    if (event.key === 'Escape' && cardId !== null) {
                         event.stopPropagation();
-                        dismiss(Number(card.getAttribute('data-toast-id')));
+                        dismiss(cardId);
                     }
                 }}
             >
-                <div data-cy="toast-status-region" role="status" aria-live="polite" aria-atomic="false" style={VISUALLY_HIDDEN_STYLE}>
+                {/* NOSONAR on both: divs with a role, not <output>, which ModuleModal's [role="status"]
+                    selector would not keep out of inert. */}
+                <div data-cy="toast-status-region" role="status" aria-live="polite" aria-atomic="false" style={VISUALLY_HIDDEN_STYLE} /* NOSONAR */>
                     {announcementsOf(false)}
                 </div>
                 <div data-cy="toast-alert-region" role="alert" aria-live="assertive" aria-atomic="false" style={VISUALLY_HIDDEN_STYLE}>
                     {announcementsOf(true)}
                 </div>
                 {hasToasts && (
-                    <div
+                    // A named region, so the notifications can be found; a <section> would be the same,
+                    // with default styles that are Jahia's to change.
+                    <div // NOSONAR: see above
                         ref={stackRef}
                         data-cy="toast-stack"
                         data-corner={corner}

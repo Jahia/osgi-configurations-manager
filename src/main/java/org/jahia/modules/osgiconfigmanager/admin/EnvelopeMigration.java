@@ -90,55 +90,103 @@ final class EnvelopeMigration {
         int undecryptable = 0;
         try (Stream<Path> files = Files.list(etcDirectory)) {
             for (Path file : (Iterable<Path>) files::iterator) {
-                String name = file.getFileName().toString();
-                if (!Files.isRegularFile(file) || !OsgiConfigService.isSupportedConfigFilename(name)
-                        || ConfigFileFilter.isConfigurationFileOf(selfPid, name)) {
-                    continue;
+                FilePass pass = migrateFile(etcDirectory, file, selfPid);
+                if (pass.rewritten) {
+                    rewritten.add(file.getFileName().toString());
+                    rebound += pass.rebound;
                 }
-                String text;
-                try {
-                    text = new String(Files.readAllBytes(file), StandardCharsets.UTF_8);
-                } catch (IOException e) {
-                    LOGGER.warn("Could not read {} to bind its encrypted values", name, e);
-                    continue;
-                }
-                String binding = EnvelopeBinding.ofFile(name);
-                Matcher matcher = ENVELOPE.matcher(text);
-                StringBuffer out = new StringBuffer();
-                int fileRebound = 0;
-                while (matcher.find()) {
-                    String inner = matcher.group(1);
-                    String replacement = matcher.group();
-                    // A comment is never delivered: the templates' "ENC(...)" hints are not values.
-                    if (!CryptoEngine.isBound(inner) && !inComment(text, matcher.start())) {
-                        try {
-                            String plain = CryptoEngine.decryptUnbound(inner);
-                            replacement = "ENC(" + CryptoEngine.encryptBound(plain, binding) + ")";
-                            fileRebound++;
-                        } catch (RuntimeException e) {
-                            undecryptable++;
-                            LOGGER.warn("An encrypted value of {} does not decrypt with this instance's secret; left as is", name);
-                        }
-                    }
-                    matcher.appendReplacement(out, Matcher.quoteReplacement(replacement));
-                }
-                matcher.appendTail(out);
-                if (fileRebound == 0) {
-                    continue;
-                }
-                try {
-                    Path tmp = Files.createTempFile(etcDirectory, ".ocm-migration", ".tmp");
-                    Files.write(tmp, out.toString().getBytes(StandardCharsets.UTF_8));
-                    Files.move(tmp, file, StandardCopyOption.REPLACE_EXISTING, StandardCopyOption.ATOMIC_MOVE);
-                    rewritten.add(name);
-                    rebound += fileRebound;
-                } catch (IOException e) {
-                    LOGGER.error("Could not rewrite {} with its bound encrypted values", name, e);
-                }
+                undecryptable += pass.undecryptable;
             }
         } catch (IOException e) {
             LOGGER.error("Could not list {} to bind the encrypted values", etcDirectory, e);
         }
         return new Result(rewritten, rebound, undecryptable);
+    }
+
+    /** What the pass did to one file: whether it was rewritten, with how many values rebound, and the values left as they were. */
+    private static final class FilePass {
+        static final FilePass SKIPPED = new FilePass(false, 0, 0);
+
+        final boolean rewritten;
+        final int rebound;
+        final int undecryptable;
+
+        FilePass(boolean rewritten, int rebound, int undecryptable) {
+            this.rewritten = rewritten;
+            this.rebound = rebound;
+            this.undecryptable = undecryptable;
+        }
+    }
+
+    private static FilePass migrateFile(Path etcDirectory, Path file, String selfPid) {
+        String name = file.getFileName().toString();
+        if (!Files.isRegularFile(file) || !OsgiConfigService.isSupportedConfigFilename(name)
+                || ConfigFileFilter.isConfigurationFileOf(selfPid, name)) {
+            return FilePass.SKIPPED;
+        }
+        String text = read(file, name);
+        if (text == null) {
+            return FilePass.SKIPPED;
+        }
+        String binding = EnvelopeBinding.ofFile(name);
+        Matcher matcher = ENVELOPE.matcher(text);
+        StringBuffer out = new StringBuffer();
+        int fileRebound = 0;
+        int fileUndecryptable = 0;
+        while (matcher.find()) {
+            String inner = matcher.group(1);
+            String replacement = matcher.group();
+            // A comment is never delivered: the templates' "ENC(...)" hints are not values.
+            if (!CryptoEngine.isBound(inner) && !inComment(text, matcher.start())) {
+                String bound = rebind(inner, binding, name);
+                if (bound == null) {
+                    fileUndecryptable++;
+                } else {
+                    replacement = bound;
+                    fileRebound++;
+                }
+            }
+            matcher.appendReplacement(out, Matcher.quoteReplacement(replacement));
+        }
+        matcher.appendTail(out);
+        boolean rewritten = fileRebound > 0 && write(etcDirectory, file, out.toString(), name);
+        return new FilePass(rewritten, fileRebound, fileUndecryptable);
+    }
+
+    /** The file's text, or null when it cannot be read. */
+    private static String read(Path file, String name) {
+        try {
+            return new String(Files.readAllBytes(file), StandardCharsets.UTF_8);
+        } catch (IOException e) {
+            LOGGER.warn("Could not read {} to bind its encrypted values", name, e);
+            return null;
+        }
+    }
+
+    /**
+     * The v3 envelope of an unbound value, or null when it does not decrypt with this instance's
+     * secret, or does not encrypt again: the value is then left as it was, never in clear.
+     */
+    private static String rebind(String inner, String binding, String name) {
+        try {
+            String plain = CryptoEngine.decryptUnbound(inner);
+            return "ENC(" + CryptoEngine.encryptBound(plain, binding) + ")";
+        } catch (RuntimeException e) {
+            LOGGER.warn("An encrypted value of {} does not decrypt with this instance's secret; left as is", name);
+            return null;
+        }
+    }
+
+    /** Replaces the file atomically; whether it was. */
+    private static boolean write(Path etcDirectory, Path file, String text, String name) {
+        try {
+            Path tmp = Files.createTempFile(etcDirectory, ".ocm-migration", ".tmp");
+            Files.write(tmp, text.getBytes(StandardCharsets.UTF_8));
+            Files.move(tmp, file, StandardCopyOption.REPLACE_EXISTING, StandardCopyOption.ATOMIC_MOVE);
+            return true;
+        } catch (IOException e) {
+            LOGGER.error("Could not rewrite {} with its bound encrypted values", name, e);
+            return false;
+        }
     }
 }

@@ -41,7 +41,7 @@ export const useFileActions = ({
             const newName = isDisabled ? f.name.replace('.disabled', '') : f.name + '.disabled';
 
             // If the toggled file was selected, update selection to the new name
-            if (selectedFile && selectedFile.name === f.name) {
+            if (selectedFile?.name === f.name) {
                 selectFile({ ...f, name: newName, enabled: !f.enabled });
             }
             // Says the state reached: "Toggled status" did not.
@@ -90,7 +90,7 @@ export const useFileActions = ({
                     success(t('notification.deleteSuccess', { name: f.name }) || `Deleted ${f.name}`);
                     // The dialog gave the focus back to the Delete button, which is gone with the
                     // file: the focus fell to <body>. Put it on the file list (WCAG 2.4.3).
-                    window.requestAnimationFrame(() => {
+                    globalThis.requestAnimationFrame(() => {
                         document.querySelector<HTMLElement>('[data-cy="file-list"]')?.focus();
                     });
                 } catch (e: any) {
@@ -215,31 +215,39 @@ export const useFileActions = ({
         // conflicts: the files the user agreed to replace. The save overwrites the one with the same
         // name; the others (another extension, .disabled, another case) would configure the same PID
         // alongside it, so they are deleted.
-        const processUpload = (filename: string, conflicts: OsgiFile[]) => {
-            const reader = new FileReader();
-            reader.onload = async (e) => {
-                const content = e.target?.result as string;
+        const processUpload = async (filename: string, conflicts: OsgiFile[]) => {
+            try {
+                const content = await file.text();
+                await osgiService.save({ action: 'save', filename, rawContent: content });
 
-                try {
-                    await osgiService.save({ action: 'save', filename, rawContent: content });
-
-                    // Lower-cased: on a case-insensitive disk, Foo.cfg is the file just saved.
-                    for (const conflict of conflicts) {
-                        if (conflict.name.toLowerCase() !== filename.toLowerCase()) {
-                            await osgiService.delete(conflict.name);
-                        }
+                // Lower-cased: on a case-insensitive disk, Foo.cfg is the file just saved.
+                for (const conflict of conflicts) {
+                    if (conflict.name.toLowerCase() !== filename.toLowerCase()) {
+                        await osgiService.delete(conflict.name);
                     }
-
-                    await fetchFiles();
-                    const isEnabled = !isDisabledFile(filename);
-                    selectFile({ name: filename, enabled: isEnabled, configState: 'USER' });
-                    success(t('notification.uploadSuccess', { name: filename }));
-
-                } catch (err: any) {
-                    toastError(t('modal.error.import', { error: errorText(err) }));
                 }
-            };
-            reader.readAsText(file);
+
+                await fetchFiles();
+                const isEnabled = !isDisabledFile(filename);
+                selectFile({ name: filename, enabled: isEnabled, configState: 'USER' });
+                success(t('notification.uploadSuccess', { name: filename }));
+
+            } catch (err: any) {
+                toastError(t('modal.error.import', { error: errorText(err) }));
+            }
+        };
+
+        // Rename: the same import, under the name typed.
+        const promptRename = (filename: string) => {
+            setModalConfig({
+                type: 'prompt',
+                title: t('modal.rename.title'),
+                message: t('modal.rename.message'),
+                defaultValue: filename,
+                onConfirm: (newName) => {
+                    if (newName?.trim()) void startUpload(newName.trim());
+                }
+            });
         };
 
         // Both the file's own name and a name typed after Rename come here. The overwrite check asks
@@ -270,7 +278,7 @@ export const useFileActions = ({
             }
 
             if (conflicts.length === 0) {
-                processUpload(filename, []);
+                void processUpload(filename, []);
                 return;
             }
 
@@ -283,20 +291,10 @@ export const useFileActions = ({
                 otherLabel: t('modal.conflict.rename'),
                 cancelLabel: t('modal.cancel'),
                 onConfirm: () => {
-                    processUpload(filename, conflicts);
+                    void processUpload(filename, conflicts);
                 },
                 onOther: () => {
-                    setTimeout(() => {
-                        setModalConfig({
-                            type: 'prompt',
-                            title: t('modal.rename.title'),
-                            message: t('modal.rename.message'),
-                            defaultValue: filename,
-                            onConfirm: (newName) => {
-                                if (newName?.trim()) void startUpload(newName.trim());
-                            }
-                        });
-                    }, 100);
+                    setTimeout(promptRename, 100, filename);
                 }
             });
         };

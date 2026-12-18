@@ -1,4 +1,5 @@
 import React from 'react';
+import PropTypes from 'prop-types';
 import {
     Button,
     Checkbox,
@@ -41,12 +42,20 @@ const useFocusAfterRender = () => {
     return React.useCallback(getElement => setRequest({getElement}), []);
 };
 
-/** A visible progress line, also announced: the button keeps its name while it works. */
+/**
+ * A visible progress line, also announced: the button keeps its name while it works. A div with
+ * role="status", not an <output>: ModuleModal keeps [role="status"] out of inert, and an <output>
+ * holds phrasing content only.
+ */
 const BusyStatus = ({text}) => (
-    <div role="status">
+    <div role="status" /* NOSONAR: see above */>
         {text ? <Typography variant="caption" style={HINT_STYLE}>{text}</Typography> : null}
     </div>
 );
+
+BusyStatus.propTypes = {
+    text: PropTypes.string.isRequired
+};
 
 const DialogFrame = ({dataCy, titleId, describedBy, title, children, footer, onClose}) => (
     <ModuleModal
@@ -61,11 +70,26 @@ const DialogFrame = ({dataCy, titleId, describedBy, title, children, footer, onC
     </ModuleModal>
 );
 
+DialogFrame.propTypes = {
+    dataCy: PropTypes.string.isRequired,
+    titleId: PropTypes.string.isRequired,
+    describedBy: PropTypes.string,
+    title: PropTypes.node.isRequired,
+    children: PropTypes.node,
+    footer: PropTypes.node,
+    onClose: PropTypes.func.isRequired
+};
+
 const FieldError = ({id, children}) => (
     <Typography id={id} variant="caption" style={ERROR_STYLE}>
         <span aria-hidden="true">⚠ </span>{children}
     </Typography>
 );
+
+FieldError.propTypes = {
+    id: PropTypes.string,
+    children: PropTypes.node.isRequired
+};
 
 /**
  * Choose files and a password, and get one sealed archive. The secrets are in it in clear, under
@@ -210,7 +234,7 @@ export const ExportArchiveDialog = ({isOpen, files, onClose, onExport}) => {
                         data-cy="archive-export-filter"
                         id={filterId}
                         value={filter}
-                        variant="outlined"
+                        variant="outlined" // NOSONAR: only the Input variants text and search are deprecated; the Moonstone Jahia serves may default to another one
                         onChange={event => {
                             setFilter(event.target.value);
                             setHasChanged(true);
@@ -246,14 +270,14 @@ export const ExportArchiveDialog = ({isOpen, files, onClose, onExport}) => {
                         </div>
                     </div>
                     {/* role="list": a list without bullets loses its role in Safari. */}
-                    <ul
+                    <ul // NOSONAR: role="list" kept on purpose, see above
                         data-cy="archive-export-list"
                         role="list"
                         aria-labelledby={listLabelId}
                         aria-describedby={errors.selection ? selectionErrorId : undefined}
                         // Focusable so that a long list scrolls with the keyboard.
                         className="osgi-scroll-region"
-                        tabIndex={0}
+                        tabIndex={0} // NOSONAR: a scrollable list must take the focus to scroll by keyboard (WCAG 2.1.1)
                         style={SCROLL_LIST_STYLE}
                     >
                         {shown.length === 0 && (
@@ -278,7 +302,8 @@ export const ExportArchiveDialog = ({isOpen, files, onClose, onExport}) => {
                         })}
                     </ul>
                     <Typography data-cy="archive-export-count" variant="caption" aria-hidden="true">{countText}</Typography>
-                    <div role="status" style={VISUALLY_HIDDEN_STYLE}>{settledCount}</div>
+                    {/* A div with role="status", not an <output>, as in BusyStatus. */}
+                    <div role="status" style={VISUALLY_HIDDEN_STYLE} /* NOSONAR */>{settledCount}</div>
                     {errors.selection && <FieldError id={selectionErrorId}>{errors.selection}</FieldError>}
                 </div>
 
@@ -296,7 +321,7 @@ export const ExportArchiveDialog = ({isOpen, files, onClose, onExport}) => {
                         aria-invalid={Boolean(errors.password) || undefined}
                         aria-describedby={errors.password ? `${passwordHintId} ${passwordErrorId}` : passwordHintId}
                         value={password}
-                        variant="outlined"
+                        variant="outlined" // NOSONAR: only the Input variants text and search are deprecated; the Moonstone Jahia serves may default to another one
                         onChange={event => {
                             setPassword(event.target.value);
                             setErrors(previous => ({...previous, password: undefined}));
@@ -324,7 +349,7 @@ export const ExportArchiveDialog = ({isOpen, files, onClose, onExport}) => {
                         aria-invalid={Boolean(errors.confirm) || undefined}
                         aria-describedby={errors.confirm ? confirmErrorId : undefined}
                         value={confirm}
-                        variant="outlined"
+                        variant="outlined" // NOSONAR: only the Input variants text and search are deprecated; the Moonstone Jahia serves may default to another one
                         onChange={event => {
                             setConfirm(event.target.value);
                             setErrors(previous => ({...previous, confirm: undefined}));
@@ -412,6 +437,14 @@ const REFUSAL_KEYS = {
     INVALID_NAME: 'archive.preview.refusedName',
     MANAGER_CONFIGURATION: 'archive.preview.refusedManager',
     NOT_PERMITTED: 'archive.preview.refusedPermission'
+};
+
+/** What the import does with one file: creates it, replaces it, or why it refuses it. */
+const fileOutcomeText = (file, t) => {
+    if (!file.allowed) {
+        return t(REFUSAL_KEYS[file.refusal] || REFUSAL_KEYS.NOT_PERMITTED);
+    }
+    return file.action === 'OVERWRITE' ? t('archive.preview.replaces') : t('archive.preview.creates');
 };
 
 /**
@@ -551,7 +584,7 @@ export const ImportArchiveDialog = ({archive, onClose, onPreview, onImport}) => 
                         aria-invalid={Boolean(passwordError) || undefined}
                         aria-describedby={passwordError ? passwordErrorId : undefined}
                         value={password}
-                        variant="outlined"
+                        variant="outlined" // NOSONAR: only the Input variants text and search are deprecated; the Moonstone Jahia serves may default to another one
                         onChange={event => {
                             setPassword(event.target.value);
                             setPasswordError('');
@@ -598,7 +631,8 @@ export const ImportArchiveDialog = ({archive, onClose, onPreview, onImport}) => 
         body = (
             <div style={STACK_STYLE}>
                 <div id={introId} ref={summaryRef} tabIndex={-1} data-cy="archive-import-summary" style={{...STACK_STYLE, gap: '8px', padding: '4px'}}>
-                    <ul role="list" style={{...PLAIN_LIST_STYLE, display: 'flex', flexWrap: 'wrap', gap: '4px 16px'}}>
+                    {/* role="list": a list without bullets loses its role in Safari. */}
+                    <ul role="list" style={{...PLAIN_LIST_STYLE, display: 'flex', flexWrap: 'wrap', gap: '4px 16px'}} /* NOSONAR */>
                         <li><Typography variant="body" weight="bold" component="span">{t('archive.preview.summaryFiles', {count: files.length})}</Typography></li>
                         <li><Typography variant="body" component="span">{t('archive.preview.summaryNew', {count: creating})}</Typography></li>
                         <li><Typography variant="body" component="span">{t('archive.preview.summaryOverwrite', {count: replacing})}</Typography></li>
@@ -638,13 +672,14 @@ export const ImportArchiveDialog = ({archive, onClose, onPreview, onImport}) => 
                             />
                         </div>
                     </div>
-                    <ul
+                    {/* role="list": a list without bullets loses its role in Safari. */}
+                    <ul // NOSONAR: role="list" kept on purpose, see above
                         data-cy="archive-import-list"
                         role="list"
                         aria-labelledby={listLabelId}
                         aria-describedby={selectionError ? selectionErrorId : undefined}
                         className="osgi-scroll-region"
-                        tabIndex={0}
+                        tabIndex={0} // NOSONAR: a scrollable list must take the focus to scroll by keyboard (WCAG 2.1.1)
                         style={SCROLL_LIST_STYLE}
                     >
                         {files.map(file => {
@@ -678,9 +713,7 @@ export const ImportArchiveDialog = ({archive, onClose, onPreview, onImport}) => 
                                                 style={{margin: '2px 0 0', ...(file.allowed ? {} : ERROR_STYLE)}}
                                             >
                                                 {file.allowed && file.action === 'OVERWRITE' && <span aria-hidden="true">⚠ </span>}
-                                                {file.allowed
-                                                    ? (file.action === 'OVERWRITE' ? t('archive.preview.replaces') : t('archive.preview.creates'))
-                                                    : t(REFUSAL_KEYS[file.refusal] || REFUSAL_KEYS.NOT_PERMITTED)}
+                                                {fileOutcomeText(file, t)}
                                             </Typography>
                                             {notes.length > 0 && (
                                                 <ul style={DETAILS_STYLE}>
@@ -775,8 +808,9 @@ export const ImportArchiveDialog = ({archive, onClose, onPreview, onImport}) => 
     }
 
     // Each step is named after what it does. The summary that takes the focus on the later steps is
-    // not also the description, which would be read twice.
-    const stepTitle = {password: 'archive.import.title', preview: 'archive.import.reviewTitle', result: 'archive.import.resultTitle'}[step];
+    // not also the description, which would be read twice. "password" is the name of the first
+    // step and its value a translation key, not a credential.
+    const stepTitle = {password: 'archive.import.title', preview: 'archive.import.reviewTitle', result: 'archive.import.resultTitle'}[step]; // NOSONAR
     return (
         <DialogFrame
             dataCy="archive-import-dialog"
@@ -789,4 +823,29 @@ export const ImportArchiveDialog = ({archive, onClose, onPreview, onImport}) => 
             {body}
         </DialogFrame>
     );
+};
+
+ExportArchiveDialog.propTypes = {
+    isOpen: PropTypes.bool.isRequired,
+    // The files that may be exported, in the order they are listed.
+    files: PropTypes.arrayOf(PropTypes.shape({
+        name: PropTypes.string.isRequired,
+        enabled: PropTypes.bool
+    })).isRequired,
+    onClose: PropTypes.func.isRequired,
+    // (names, password) => Promise; a rejection is shown in the dialog.
+    onExport: PropTypes.func.isRequired
+};
+
+ImportArchiveDialog.propTypes = {
+    // The archive chosen, or null while the dialog is closed.
+    archive: PropTypes.shape({
+        fileName: PropTypes.string.isRequired,
+        base64: PropTypes.string.isRequired
+    }),
+    onClose: PropTypes.func.isRequired,
+    // (base64, password) => Promise of the preview.
+    onPreview: PropTypes.func.isRequired,
+    // (base64, password, names) => Promise of the result.
+    onImport: PropTypes.func.isRequired
 };

@@ -93,6 +93,7 @@ class OsgiConfigServiceDecryptTest {
 
     @Test
     @DisplayName("the engine itself still fails loudly — only the service read path degrades")
+    @SuppressWarnings("deprecation") // the unbound API, kept for the modules that call it, fails loudly too
     void engineContractUnchanged(@TempDir Path etc) {
         newService(etc);
         CryptoEngine.configureSecret(SECRET_A.toCharArray());

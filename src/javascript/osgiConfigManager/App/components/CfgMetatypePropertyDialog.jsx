@@ -1,4 +1,5 @@
 import React from 'react';
+import PropTypes from 'prop-types';
 import { Button, Input, Typography } from '@jahia/moonstone';
 import { useTranslation } from 'react-i18next';
 import { ModuleModal, useReturnFocus, useSettledText } from './ModuleModal';
@@ -7,8 +8,8 @@ import { buildPropertyDocumentation, findExactMetatypePropertyMatch, formatDefau
 
 const renderDocumentation = (property, t) => {
     const description = buildPropertyDocumentation(property, t, {includeHeader: false})
-        .replace(/\*\*/g, '')
-        .replace(/`/g, '');
+        .replaceAll('**', '')
+        .replaceAll('`', '');
 
     return (
         <div style={{ display: 'flex', flexDirection: 'column', gap: '6px' }}>
@@ -187,14 +188,16 @@ export const CfgMetatypePropertyDialog = ({
                         autoCapitalize="off"
                         autoCorrect="off"
                         spellCheck={false}
-                        variant="outlined"
+                        variant="outlined" // NOSONAR: only the Input variants text and search are deprecated; the Moonstone Jahia serves may default to another one
                     />
                     <Typography id={hintId} variant="caption" style={HINT_STYLE}>
                         {t('editor.metatype.cfgPicker.customDescription')}
                     </Typography>
                     {/* Next to the field it is about, and mounted before its text, so it is
-                        announced (WCAG 3.3.1, 4.1.3). */}
-                    <div role="status">
+                        announced (WCAG 3.3.1, 4.1.3). A div with role="status", not an <output>:
+                        ModuleModal keeps [role="status"] out of inert, and an <output> holds
+                        phrasing content only. */}
+                    <div role="status" /* NOSONAR: see above */>
                         {customAlreadyExists && (
                             <Typography id={existsId} variant="caption" style={{ color: 'var(--color-danger_dark)' }}>
                                 <span aria-hidden="true">⚠ </span>{t('editor.metatype.cfgPicker.customAlreadyExists')}
@@ -212,12 +215,12 @@ export const CfgMetatypePropertyDialog = ({
                 <Typography id={countId} aria-hidden="true" data-cy="cfg-metatype-property-count" variant="caption" style={{ color: 'var(--color-gray_dark)' }}>
                     {countText}
                 </Typography>
-                <div role="status" style={VISUALLY_HIDDEN_STYLE}>{settledCount}</div>
+                <div role="status" style={VISUALLY_HIDDEN_STYLE} /* NOSONAR: not an <output>, as above */>{settledCount}</div>
 
                 {/* A list, so its size and each option's position are said (WCAG 1.3.1); role="list"
                     as list-style none drops it in Safari. Named by the count above it, "12
                     matching properties": a name can come from hidden text. */}
-                <ul role="list" aria-labelledby={countId} style={LIST_STYLE}>
+                <ul role="list" aria-labelledby={countId} style={LIST_STYLE} /* NOSONAR: see above */>
                     {filteredProperties.map((property, index) => {
                         const defaultValue = formatDefaultValue(property);
                         const optionId = `${optionIdPrefix}-${index}`;
@@ -297,6 +300,24 @@ export const CfgMetatypePropertyDialog = ({
     );
 };
 
+const PROPERTY_SHAPE = PropTypes.shape({
+    id: PropTypes.string.isRequired,
+    name: PropTypes.string,
+    type: PropTypes.string,
+    description: PropTypes.string
+});
+
+CfgMetatypePropertyDialog.propTypes = {
+    open: PropTypes.bool.isRequired,
+    // The Metatype properties offered.
+    properties: PropTypes.arrayOf(PROPERTY_SHAPE),
+    // The keys the file already has.
+    existingKeys: PropTypes.instanceOf(Set).isRequired,
+    onClose: PropTypes.func.isRequired,
+    onSelectMetatypeProperty: PropTypes.func.isRequired,
+    onCreateCustomProperty: PropTypes.func.isRequired
+};
+
 export const CfgMetatypeInfoTooltip = ({ property }) => {
     const { t } = useTranslation('osgi-configurations-manager');
 
@@ -305,4 +326,8 @@ export const CfgMetatypeInfoTooltip = ({ property }) => {
     }
 
     return renderDocumentation(property, t);
+};
+
+CfgMetatypeInfoTooltip.propTypes = {
+    property: PROPERTY_SHAPE
 };

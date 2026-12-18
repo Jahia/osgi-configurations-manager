@@ -128,6 +128,23 @@ webpack rule used to declare inline `babel-loader` options that shadowed `babel.
 entirely. When an edit provably changes nothing, compare the built artefact against `main` before
 theorising — `unzip -p <jar> <chunk>` settled it in one command.
 
+## SonarQube after every change
+
+Every change to the code is analysed on sonarqube.jahia.com before it is proposed for a commit or
+a PR (project `org.jahia.community:osgi-configurations-manager`). The analysis covers the Java
+**and** the JavaScript/TypeScript of the UI (`sonar.sources` in `pom.xml`), so the Jest coverage
+comes first:
+
+```bash
+yarn jest --coverage
+JAVA_HOME=$(/usr/libexec/java_home -v 17) mvn clean install sonar:sonar
+```
+
+Read the key and the task from `target/sonar/report-task.txt`, wait for the task, then report the
+quality gate and the issues the change introduced (the `sonarqube-scan` skill does all of this). A
+new issue is fixed before the commit. Do not suppress one (`//NOSONAR`, `eslint-disable`) without a
+comment that says why the pattern is safe there.
+
 ## Mutating requests
 
 The API is `/modules/graphql`, which is **not CSRF-safe on its own**: the servlet will parse the JSON

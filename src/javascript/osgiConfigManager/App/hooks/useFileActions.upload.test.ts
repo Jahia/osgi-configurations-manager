@@ -14,6 +14,19 @@ jest.mock('react-i18next', () => ({
 
 const mockedService = osgiService as jest.Mocked<typeof osgiService>;
 
+// jsdom has no Blob#text, which the import reads the file with: read it through jsdom's FileReader,
+// which decodes UTF-8 as text() does.
+if (!Blob.prototype.text) {
+    Blob.prototype.text = function text(this: Blob) {
+        return new Promise<string>((resolve, reject) => {
+            const reader = new FileReader();
+            reader.onload = () => resolve(reader.result as string);
+            reader.onerror = () => reject(reader.error);
+            reader.readAsText(this);
+        });
+    };
+}
+
 const setup = () => {
     const setModalConfig = jest.fn();
     const { result } = renderHook(() => useFileActions({
@@ -64,6 +77,7 @@ describe('useFileActions import', () => {
         await actions.handleUploadFile(upload('org.example.cfg'));
 
         await waitFor(() => expect(mockedService.save).toHaveBeenCalled());
+        expect(mockedService.save).toHaveBeenCalledWith({ action: 'save', filename: 'org.example.cfg', rawContent: 'key = value\n' });
         expect(setModalConfig).not.toHaveBeenCalled();
         expect(mockedService.delete).not.toHaveBeenCalled();
     });
