@@ -1,5 +1,5 @@
 import React from 'react';
-import {render, screen, fireEvent, act} from '@testing-library/react';
+import {render, screen, fireEvent, act, waitFor} from '@testing-library/react';
 import {ExportArchiveDialog, ImportArchiveDialog} from './ArchiveDialogs';
 
 jest.mock('react-i18next', () => ({
@@ -22,11 +22,13 @@ const FILES = [
     {name: 'other.cfg', enabled: true}
 ];
 
-// Moonstone's Modal focuses its first field on a timer after opening: let it, as a user would.
-const settleOpening = async () => {
+// Moonstone's Modal focuses its first field on a timer after opening: let it, as a user would. The
+// fixed delay alone was too short on a slow CI runner, where the late focus broke a test.
+const settleOpening = async firstField => {
     await act(async () => {
         await new Promise(resolve => setTimeout(resolve, 50));
     });
+    await waitFor(() => expect(document.activeElement).toHaveAttribute('data-cy', firstField));
 };
 
 const flush = async () => {
@@ -39,7 +41,7 @@ const flush = async () => {
 describe('ExportArchiveDialog', () => {
     const renderExport = async (onExport = jest.fn().mockResolvedValue(undefined)) => {
         render(<ExportArchiveDialog isOpen files={FILES} onClose={jest.fn()} onExport={onExport}/>);
-        await settleOpening();
+        await settleOpening('archive-export-filter');
         return onExport;
     };
 
@@ -160,7 +162,7 @@ describe('ImportArchiveDialog', () => {
 
     const renderImport = async ({onPreview = jest.fn().mockResolvedValue(PREVIEW), onImport = jest.fn()} = {}) => {
         render(<ImportArchiveDialog archive={ARCHIVE} onClose={jest.fn()} onPreview={onPreview} onImport={onImport}/>);
-        await settleOpening();
+        await settleOpening('archive-import-password');
         return {onPreview, onImport};
     };
 
