@@ -1,15 +1,16 @@
+import { vi } from 'vitest';
 import React from 'react';
 import { render, screen, fireEvent, waitFor } from '@testing-library/react';
 import { DiffModal } from './DiffModal';
 
-jest.mock('react-i18next', () => ({
+vi.mock('react-i18next', () => ({
     useTranslation: () => ({ t: (key: string) => key })
 }));
 
 describe('DiffModal accessibility', () => {
     const baseProps = {
-        onClose: jest.fn(),
-        onConfirm: jest.fn(),
+        onClose: vi.fn(),
+        onConfirm: vi.fn(),
         originalContent: 'a = 1\n',
         newContent: 'a = 2\n',
         filename: 'test.cfg'
@@ -80,7 +81,7 @@ describe('DiffModal accessibility', () => {
     });
 
     it('closes on Escape', () => {
-        const onClose = jest.fn();
+        const onClose = vi.fn();
         render(<DiffModal isOpen={true} {...baseProps} onClose={onClose} />);
 
         fireEvent.keyDown(document, { key: 'Escape' });
@@ -90,8 +91,8 @@ describe('DiffModal accessibility', () => {
 
 describe('DiffModal masking of secrets', () => {
     const baseProps = {
-        onClose: jest.fn(),
-        onConfirm: jest.fn(),
+        onClose: vi.fn(),
+        onConfirm: vi.fn(),
         filename: 'db.cfg',
         originalContent: 'url = https://x\npassword = old-secret\n',
         newContent: 'url = https://y\npassword = new-secret\ncredential = provider\n'

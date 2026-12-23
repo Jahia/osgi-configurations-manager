@@ -32,8 +32,8 @@ jobs:
           distribution: temurin
           cache: maven
 
-      # Matches <nodeVersion>/<yarnVersion> in pom.xml so the Jest run here and
-      # the webpack build driven by frontend-maven-plugin agree.
+      # Matches <nodeVersion> in pom.xml so the Vitest run here and the Vite build driven by
+      # frontend-maven-plugin agree. Yarn is the 4.x of .yarn/releases, through yarnPath.
       - uses: actions/setup-node@v7
         with:
           # Kept in step with <nodeVersion> in pom.xml: frontend-maven-plugin downloads its own
@@ -41,20 +41,21 @@ jobs:
           node-version: '22.24.0'
           cache: yarn
 
-      # Without install scripts (Sonar githubactions:S6505): Jest needs none of the three the
-      # lockfile has. @parcel/watcher builds from source only when asked to, unrs-resolver only checks
-      # that its prebuilt binding is there (it comes as an optional dependency), and libxmljs2, which
-      # only validates the XML SBOM, is optional to @cyclonedx/webpack-plugin. The webpack build
-      # below runs its own `yarn install` through frontend-maven-plugin.
+      # Without install scripts (Sonar githubactions:S6505): Vitest needs none of them. The Vite
+      # build below runs its own `yarn install` through frontend-maven-plugin.
       - name: Install frontend dependencies
-        run: yarn install --frozen-lockfile --ignore-scripts
+        run: yarn install --immutable --mode=skip-build
+
+      # The webpack build type-checked through ts-loader; the Vite build does not.
+      - name: Type check
+        run: yarn typecheck
 
       # With coverage: coverage/lcov.info goes to the SonarQube analysis below.
-      - name: Jest
-        run: npx jest --ci --coverage
+      - name: Vitest
+        run: yarn test --coverage
 
       # verify (not test) so the OSGi bundle packaging is exercised too.
-      # This also runs the webpack build via frontend-maven-plugin.
+      # This also runs the Vite build via frontend-maven-plugin.
       - name: Maven verify
         run: mvn -B -ntp verify
       # The CycloneDX SBOM that the build writes, for the sbom job (push to main only).
@@ -68,7 +69,7 @@ jobs:
             **/target/classes/javascript/**/bom/*
           retention-days: 2
 
-      # What the sonar-analysis job reads: the compiled classes, JaCoCo and Jest coverage.
+      # What the sonar-analysis job reads: the compiled classes, JaCoCo and Vitest coverage.
       - name: Archive build artifacts
         uses: actions/upload-artifact@v7
         with:

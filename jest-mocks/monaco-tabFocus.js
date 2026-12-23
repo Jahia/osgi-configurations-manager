@@ -19,4 +19,4 @@ const TabFocus = {
     }
 };
 
-module.exports = { TabFocus };
+export { TabFocus };

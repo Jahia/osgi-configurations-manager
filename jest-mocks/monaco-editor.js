@@ -88,11 +88,7 @@ const editor = {
     onDidChangeMarkers: () => disposable()
 };
 
-module.exports = {
-    editor,
-    languages,
-    Range,
-    MarkerSeverity,
-    Uri: { parse: (s) => ({ toString: () => s }) },
-    __getLastEditor: () => lastEditor
-};
+const Uri = { parse: (s) => ({ toString: () => s }) };
+const __getLastEditor = () => lastEditor;
+
+export { editor, languages, Range, MarkerSeverity, Uri, __getLastEditor };

@@ -40,14 +40,14 @@
     </licenses>
 
     <properties>
-        <jahia-depends>default,jcontent=3.5.0,graphql-dxm-provider</jahia-depends>
+        <jahia-depends>default,app-shell=4.1,jcontent=3.5.0,graphql-dxm-provider</jahia-depends>
         <jahia-module-type>system</jahia-module-type>
         <jahia-deploy-on-site>system</jahia-deploy-on-site>
         <yarn.arguments>build</yarn.arguments>
         <!-- SonarQube analyses the Java and, since #224, the JavaScript/TypeScript of the UI: by
-             default the Maven scanner only reads src/main/java. The Jest tests sit next to the
+             default the Maven scanner only reads src/main/java. The Vitest tests sit next to the
              code they test, so they are tests here and not sources. The vendored worker manager is
-             third-party code. Coverage comes from `yarn jest coverage` (lcov) and JaCoCo. -->
+             third-party code. Coverage comes from `yarn test` with the coverage option (lcov) and JaCoCo. -->
         <sonar.sources>pom.xml,src/main/java,src/javascript,.github/workflows</sonar.sources>
         <sonar.tests>src/test/java,src/javascript</sonar.tests>
         <sonar.exclusions>**/*.test.js,**/*.test.jsx,**/*.test.ts,**/*.test.tsx,src/javascript/vendor/**</sonar.exclusions>

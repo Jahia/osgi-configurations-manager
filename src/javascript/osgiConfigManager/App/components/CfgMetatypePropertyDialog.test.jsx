@@ -1,8 +1,9 @@
+import { vi } from 'vitest';
 import React from 'react';
 import { render, screen, fireEvent, waitFor } from '@testing-library/react';
 import { CfgMetatypePropertyDialog } from './CfgMetatypePropertyDialog';
 
-jest.mock('react-i18next', () => ({
+vi.mock('react-i18next', () => ({
     useTranslation: () => ({ t: (key) => key })
 }));
 
@@ -10,9 +11,9 @@ describe('CfgMetatypePropertyDialog accessibility', () => {
     const baseProps = {
         properties: [{ id: 'foo.bar', type: 'String' }],
         existingKeys: new Set(),
-        onClose: jest.fn(),
-        onSelectMetatypeProperty: jest.fn(),
-        onCreateCustomProperty: jest.fn()
+        onClose: vi.fn(),
+        onSelectMetatypeProperty: vi.fn(),
+        onCreateCustomProperty: vi.fn()
     };
 
     it('renders nothing when closed', () => {
@@ -21,7 +22,7 @@ describe('CfgMetatypePropertyDialog accessibility', () => {
     });
 
     it('is a labelled dialog with keyboard-operable options and closes on Escape', () => {
-        const onClose = jest.fn();
+        const onClose = vi.fn();
         render(<CfgMetatypePropertyDialog open={true} {...baseProps} onClose={onClose} />);
 
         const dialog = screen.getByRole('dialog');
@@ -71,8 +72,8 @@ describe('CfgMetatypePropertyDialog accessibility', () => {
 
     // The same Enter activated Add Property again once the focus was back on it.
     it('adds the Metatype property matching the typed id on Enter, and stops the key there', () => {
-        const onClose = jest.fn();
-        const onSelectMetatypeProperty = jest.fn();
+        const onClose = vi.fn();
+        const onSelectMetatypeProperty = vi.fn();
         render(<CfgMetatypePropertyDialog open={true} {...baseProps} onClose={onClose} onSelectMetatypeProperty={onSelectMetatypeProperty} />);
 
         const field = screen.getByRole('textbox');
@@ -89,7 +90,7 @@ describe('CfgMetatypePropertyDialog accessibility', () => {
     // The error looked at the typed text, the button at the Metatype id it resolves to: typing an
     // existing property in another case said nothing and offered to add it again.
     it('flags a Metatype property already in the file, whatever case it is typed in', () => {
-        const onClose = jest.fn();
+        const onClose = vi.fn();
         render(<CfgMetatypePropertyDialog open={true} {...baseProps} existingKeys={new Set(['foo.bar'])} onClose={onClose} />);
 
         const field = screen.getByRole('textbox');
@@ -103,8 +104,8 @@ describe('CfgMetatypePropertyDialog accessibility', () => {
 
     // Enter on a name that already exists closed the dialog without adding or saying anything.
     it('stays open and flags the field when the typed property already exists', () => {
-        const onClose = jest.fn();
-        const onCreateCustomProperty = jest.fn();
+        const onClose = vi.fn();
+        const onCreateCustomProperty = vi.fn();
         render(<CfgMetatypePropertyDialog open={true} {...baseProps} existingKeys={new Set(['custom.key'])} onClose={onClose} onCreateCustomProperty={onCreateCustomProperty} />);
 
         const field = screen.getByRole('textbox');

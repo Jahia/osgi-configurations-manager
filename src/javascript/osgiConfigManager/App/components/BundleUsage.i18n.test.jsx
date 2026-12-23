@@ -1,3 +1,4 @@
+import { vi } from 'vitest';
 import React from 'react';
 import {render, screen} from '@testing-library/react';
 import i18next from 'i18next';
@@ -6,8 +7,8 @@ import en from '../../../../main/resources/javascript/locales/en.json';
 import {BundleUsage} from './BundleUsage';
 import {osgiService} from '../api/osgiService';
 
-jest.mock('../api/osgiService', () => ({
-    osgiService: {getBundleUsage: jest.fn()}
+vi.mock('../api/osgiService', () => ({
+    osgiService: {getBundleUsage: vi.fn()}
 }));
 
 // With the real i18next, which escapes interpolated values for HTML by default: React escapes the

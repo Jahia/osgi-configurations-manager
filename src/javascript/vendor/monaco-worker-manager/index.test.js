@@ -1,18 +1,19 @@
+import { vi } from 'vitest';
 import path from 'path';
-import webpackConfig from '../../../../webpack.config';
+import { monacoWorkerManagerAliases } from '../../../../vite.config';
 import { createWorkerManager, setWorkerFactory } from './index';
 
 const fakeMonaco = () => {
-    const webWorker = { dispose: jest.fn(), withSyncedResources: jest.fn(() => Promise.resolve('proxy')) };
-    return { webWorker, monaco: { editor: { createWebWorker: jest.fn(() => webWorker) } } };
+    const webWorker = { dispose: vi.fn(), withSyncedResources: vi.fn(() => Promise.resolve('proxy')) };
+    return { webWorker, monaco: { editor: { createWebWorker: vi.fn(() => webWorker) } } };
 };
 
 describe('monaco-worker-manager replacement', () => {
     let worker;
 
     beforeEach(() => {
-        worker = { postMessage: jest.fn() };
-        global.MonacoEnvironment = { getWorker: jest.fn(() => worker) };
+        worker = { postMessage: vi.fn() };
+        global.MonacoEnvironment = { getWorker: vi.fn(() => worker) };
     });
 
     afterEach(() => {
@@ -38,8 +39,8 @@ describe('monaco-worker-manager replacement', () => {
 
     it('starts the worker from the registered factory, whoever set MonacoEnvironment', async () => {
         // Another module bundling Monaco may own the global: its workers speak its Monaco version.
-        const ownWorker = { postMessage: jest.fn() };
-        const factory = jest.fn(() => ownWorker);
+        const ownWorker = { postMessage: vi.fn() };
+        const factory = vi.fn(() => ownWorker);
         setWorkerFactory(factory);
         const { monaco } = fakeMonaco();
         const manager = createWorkerManager(monaco, { label: 'yaml', createData: { a: 1 } });
@@ -73,25 +74,25 @@ describe('monaco-worker-manager replacement', () => {
     });
 
     it('stops an idle worker', async () => {
-        jest.useFakeTimers();
+        vi.useFakeTimers();
         try {
             const { monaco, webWorker } = fakeMonaco();
             const manager = createWorkerManager(monaco, { label: 'yaml', interval: 10, stopWhenIdleFor: 50 });
             manager.getWorker();
 
-            jest.advanceTimersByTime(100);
+            vi.advanceTimersByTime(100);
 
             expect(webWorker.dispose).toHaveBeenCalledTimes(1);
             manager.dispose();
         } finally {
-            jest.useRealTimers();
+            vi.useRealTimers();
         }
     });
 
-    it('is what webpack resolves monaco-worker-manager to', () => {
-        const { alias } = webpackConfig({}, { mode: 'production' }).resolve;
+    it('is what Vite resolves monaco-worker-manager to', () => {
+        const alias = monacoWorkerManagerAliases;
 
-        expect(alias['monaco-worker-manager$']).toBe(path.resolve(__dirname, 'index.js'));
-        expect(alias['monaco-worker-manager/worker$']).toBe(path.resolve(__dirname, 'worker.js'));
+        expect(alias['monaco-worker-manager']).toBe(path.resolve(__dirname, 'index.js'));
+        expect(alias['monaco-worker-manager/worker']).toBe(path.resolve(__dirname, 'worker.js'));
     });
 });

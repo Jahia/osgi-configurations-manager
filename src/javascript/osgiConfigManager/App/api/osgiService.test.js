@@ -1,10 +1,11 @@
+import { vi } from 'vitest';
 import { osgiService } from './osgiService';
 
 // The GraphQL answers are mapped back onto the response shapes the hooks already consume
 // ({files, uiConfig}, {data}, {metatypes}, {status}, ...), so nothing above this module changed
 // when the transport moved from the Action to GraphQL.
 
-global.fetch = jest.fn();
+global.fetch = vi.fn();
 
 const respond = (osgiConfigManager) => fetch.mockResolvedValueOnce({
     ok: true,
@@ -12,7 +13,7 @@ const respond = (osgiConfigManager) => fetch.mockResolvedValueOnce({
 });
 
 describe('osgiService response mapping', () => {
-    beforeEach(() => fetch.mockReset());
+    beforeEach(() => { fetch.mockReset(); });
 
     it('getAll returns the listing and the UI config', async () => {
         const files = [{ name: 'a.cfg', path: '/opt/etc/a.cfg', enabled: true, type: 'cfg', configState: 'USER' }];
@@ -109,7 +110,7 @@ describe('osgiService response mapping', () => {
 });
 
 describe('osgiService errors', () => {
-    beforeEach(() => fetch.mockReset());
+    beforeEach(() => { fetch.mockReset(); });
 
     it('throws the server message, carrying its code, for a GraphQL error', async () => {
         fetch.mockResolvedValueOnce({

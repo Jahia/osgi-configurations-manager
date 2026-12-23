@@ -5,16 +5,24 @@
         "module": "esnext",
         "target": "es5",
         "jsx": "react",
+        // Only `yarn typecheck` reads lib, types and moduleResolution: Vite compiles with oxc and
+        // does not type-check. "bundler" reads the "exports" of a package, where
+        // @jahia/ui-extender 2 declares its types. The tests run with Vitest globals in Node.
         "lib": [
-            "es6",
+            "es2022",
+            "es2022.intl",
             "dom"
         ],
-        "moduleResolution": "node",
-        // TypeScript 6 deprecates moduleResolution=node10 (what "node" maps to) and
-        // target=es5, and errors on them unless this is set. Both are kept deliberately:
-        // raising the target would change the emitted bundle and the browser baseline the
-        // module ships against, which is a separate, deliberate decision. Revisit before
-        // TypeScript 7, where the options stop functioning altogether.
+        "types": [
+            "vitest/globals",
+            "node"
+        ],
+        "moduleResolution": "bundler",
+        // The declarations of Vitest and its dependencies need a newer target than es5; as
+        // tsconfig.jest.json did, check the project's own code only.
+        "skipLibCheck": true,
+        // TypeScript 6 deprecates target=es5, and errors on it unless this is set. Revisit
+        // before TypeScript 7, where the option stops functioning altogether.
         "ignoreDeprecations": "6.0",
         "forceConsistentCasingInFileNames": true,
         "noImplicitReturns": true,
@@ -26,7 +34,7 @@
         "esModuleInterop": true,
         "allowJs": true
     },
-    // With allowJs and no "include", every .js under the project joins the program ts-loader
+    // With allowJs and no "include", every .js under the project joins the program tsc
     // type-checks, including the previous build's output. Since Monaco 0.56 that output holds
     // the TypeScript compiler (its ts.worker), and checking it overflowed the stack, so a second
     // `yarn build` failed until the output was deleted. "node" is the toolchain Maven installs.
