@@ -55,10 +55,9 @@ jobs:
           # GITHUB_TOKEN only reaches packages that grant this repository access, which it
           # does not — so that route needed an org-level grant or a long-lived PAT.
           # A release rather than a moving -SNAPSHOT, so a run is reproducible. The module
-          # supports 8.2.2.3 and later (the jahia-modules parent in pom.xml); the oldest one is
-          # tested locally with JAHIA_IMAGE=jahia/jahia-ee:8.2.2.3 and
-          # MANIFEST=provisioning-manifest-jahia-8.2.2.yml (see tests/README.md).
-          JAHIA_IMAGE: jahia/jahia-ee:8.2.3.2
+          # requires Jahia 8.2.3.11 or later (the jahia-modules parent in pom.xml), so this
+          # image must be 8.2.3.11 or later too.
+          JAHIA_IMAGE: jahia/jahia-ee:8.2.3.12
           SUPER_USER_PASSWORD: root1234
         run: |
           if [ -z "$JAHIA_LICENSE" ]; then
@@ -121,7 +120,7 @@ jobs:
         if: failure()
         working-directory: tests
         env:
-          JAHIA_IMAGE: jahia/jahia-ee:8.2.3.2
+          JAHIA_IMAGE: jahia/jahia-ee:8.2.3.12
         run: |
           source ./set-env.sh
           docker compose logs --tail 400 jahia
