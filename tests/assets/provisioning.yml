@@ -1,3 +1,12 @@
 - karafCommand: "log:log 'START - provisioning for osgi-configurations-manager'"
-- karafCommand: "log:log 'No extra bundles or demo sites are required for these tests'"
+
+# The administration UI is a Vite remote, which needs app-shell 4.1 (jahia-depends app-shell=4.1).
+# Jahia 8.2.3.x ships app-shell 3.x, so install 4.1.0 explicitly; an image that already ships it
+# keeps its copy.
+- installOrUpgradeBundle:
+      - 'mvn:org.jahia.modules/app-shell/4.1.0'
+  autoStart: true
+  uninstallPreviousVersion: true
+
+- karafCommand: "log:log 'No demo sites are required for these tests'"
 - karafCommand: "log:log 'END - provisioning for osgi-configurations-manager'"
