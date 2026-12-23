@@ -26,6 +26,9 @@ adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
   expressions that a crafted input could make run for seconds — in the secret masking, the error
   messages and the properties grammar of the raw editor — now run in linear time, with the same
   results.
+- **Updated dependencies.** The raw editor moves to Monaco 0.58, which no longer loads remote images
+  in the texts it displays, such as a hover. The build tools move to releases that fix known
+  vulnerabilities (`tar` 8, `semver`, `postcss-selector-parser`) and to Node.js 22.24.0.
 
 ### Fixed
 

@@ -38,7 +38,7 @@ jobs:
         with:
           # Kept in step with <nodeVersion> in pom.xml: frontend-maven-plugin downloads its own
           # Node, and a mismatch means CI validates a different runtime than the build uses.
-          node-version: '22.22.0'
+          node-version: '22.24.0'
           cache: yarn
 
       # Without install scripts (Sonar githubactions:S6505): Jest needs none of the three the
