@@ -99,24 +99,29 @@ public class EncryptedValuesConfigurationPlugin implements ConfigurationPlugin {
                     decrypted++;
                 }
             } else if (value instanceof String[]) {
-                String[] values = ((String[]) value).clone();
-                boolean changed = false;
-                for (int i = 0; i < values.length; i++) {
-                    String plain = decryptOrKeep(pid, binding, key, values[i]);
-                    if (plain != null) {
-                        values[i] = plain;
-                        changed = true;
-                        decrypted++;
-                    }
-                }
-                if (changed) {
-                    properties.put(key, values);
-                }
+                decrypted += decryptArray(properties, pid, binding, key, (String[]) value);
             }
         }
 
         if (decrypted > 0) {
             LOGGER.debug("Decrypted {} value(s) delivered to {}", decrypted, pid);
+        }
+        return decrypted;
+    }
+
+    /** Replaces a string array holding envelopes with a copy holding their plaintext; the number decrypted. */
+    private static int decryptArray(Dictionary<String, Object> properties, String pid, String binding, String key, String[] stored) {
+        String[] values = stored.clone();
+        int decrypted = 0;
+        for (int i = 0; i < values.length; i++) {
+            String plain = decryptOrKeep(pid, binding, key, values[i]);
+            if (plain != null) {
+                values[i] = plain;
+                decrypted++;
+            }
+        }
+        if (decrypted > 0) {
+            properties.put(key, values);
         }
         return decrypted;
     }

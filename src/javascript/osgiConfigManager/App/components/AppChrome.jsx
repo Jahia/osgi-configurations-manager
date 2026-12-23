@@ -1,4 +1,5 @@
 import React from 'react';
+import PropTypes from 'prop-types';
 import {createPortal} from 'react-dom';
 import {Information, Report, Typography, Warning} from '@jahia/moonstone';
 import {useTranslation} from 'react-i18next';
@@ -116,7 +117,12 @@ export const VISUALLY_HIDDEN_STYLE = {
 // on white, where the former light green bar was 2.35:1 (WCAG 1.4.11); on the selected row, whose
 // background is dark, the dot is white.
 export const getFileStatusIndicatorStyle = (enabled, onDark = false) => {
-    const color = onDark ? 'var(--color-white)' : (enabled ? 'color-mix(in srgb, var(--color-success) 50%, var(--color-success_dark))' : 'var(--color-gray)');
+    let color = 'var(--color-gray)';
+    if (onDark) {
+        color = 'var(--color-white)';
+    } else if (enabled) {
+        color = 'color-mix(in srgb, var(--color-success) 50%, var(--color-success_dark))';
+    }
     return {
         boxSizing: 'border-box',
         width: '10px',
@@ -139,7 +145,7 @@ export const SEVERITY_STYLES = {
 
 // Prefers-reduced-motion, for what CSS cannot reach (scrollIntoView's behaviour).
 export const scrollBehavior = () => (
-    typeof window !== 'undefined' && window.matchMedia && window.matchMedia('(prefers-reduced-motion: reduce)').matches ? 'auto' : 'smooth'
+    globalThis.matchMedia?.('(prefers-reduced-motion: reduce)').matches ? 'auto' : 'smooth'
 );
 
 const BANNER_VARIANTS = {
@@ -236,7 +242,7 @@ export const OverflowPreviewText = ({
     const [previewPosition, setPreviewPosition] = React.useState(null);
 
     const cancelHide = React.useCallback(() => {
-        window.clearTimeout(hideTimerRef.current);
+        globalThis.clearTimeout(hideTimerRef.current);
     }, []);
     const hidePreview = React.useCallback(() => {
         cancelHide();
@@ -245,7 +251,7 @@ export const OverflowPreviewText = ({
     // The pointer crosses from the text onto the preview: leaving one must not close it at once.
     const hidePreviewSoon = React.useCallback(() => {
         cancelHide();
-        hideTimerRef.current = window.setTimeout(() => {
+        hideTimerRef.current = globalThis.setTimeout(() => {
             dismissedRef.current = false;
             setPreviewPosition(null);
         }, PREVIEW_HIDE_DELAY_MS);
@@ -290,22 +296,24 @@ export const OverflowPreviewText = ({
         };
         // A move of the focus too: a dialog opened from the keyboard while the pointer rested here
         // had the preview drawn over it (issue #223).
-        window.addEventListener('scroll', hidePreview, true);
+        globalThis.addEventListener('scroll', hidePreview, true);
         document.addEventListener('keydown', onKeyDown, true);
         document.addEventListener('focusin', hidePreview);
         return () => {
-            window.removeEventListener('scroll', hidePreview, true);
+            globalThis.removeEventListener('scroll', hidePreview, true);
             document.removeEventListener('keydown', onKeyDown, true);
             document.removeEventListener('focusin', hidePreview);
         };
     }, [hidePreview, previewPosition]);
 
-    React.useEffect(() => () => window.clearTimeout(hideTimerRef.current), []);
+    React.useEffect(() => () => globalThis.clearTimeout(hideTimerRef.current), []);
 
     const wrapStyle = wrap ? {whiteSpace: 'normal', overflowWrap: 'anywhere', wordBreak: 'break-word'} : {overflow: 'hidden', textOverflow: 'ellipsis'};
 
     return (
-        <div
+        // The hover only shows the preview of a text the keyboard reads whole: the row around it is
+        // the control, and the file list gives the row the keyboard is on its full name (wrap).
+        <div // NOSONAR S6848: pointer-only enhancement, not a control (see above)
             ref={wrapperRef}
             data-cy={dataCy}
             onMouseEnter={showPreviewIfNeeded}
@@ -359,4 +367,27 @@ export const OverflowPreviewText = ({
             )}
         </div>
     );
+};
+
+InlineLoader.propTypes = {
+    label: PropTypes.node,
+    dataCy: PropTypes.string
+};
+
+StatusBanner.propTypes = {
+    // No 'success': it has no icon, and a banner always shows one.
+    tone: PropTypes.oneOf(['error', 'warning', 'info']),
+    message: PropTypes.node,
+    dataCy: PropTypes.string
+};
+
+OverflowPreviewText.propTypes = {
+    text: PropTypes.node,
+    dataCy: PropTypes.string,
+    showPreview: PropTypes.bool,
+    wrap: PropTypes.bool,
+    // Passed on to Moonstone's Typography (variant, weight...).
+    typographyProps: PropTypes.object,
+    textStyle: PropTypes.object,
+    wrapperStyle: PropTypes.object
 };

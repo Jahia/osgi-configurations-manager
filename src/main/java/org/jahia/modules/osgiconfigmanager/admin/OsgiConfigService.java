@@ -22,7 +22,6 @@ import org.slf4j.LoggerFactory;
 import java.io.File;
 import java.io.IOException;
 import java.io.Reader;
-import java.io.Writer;
 import java.nio.charset.StandardCharsets;
 import java.nio.file.Files;
 import java.nio.file.InvalidPathException;
@@ -49,6 +48,8 @@ public class OsgiConfigService {
     private static final String KEY_CONFIG_STATE = "configState";
     private static final String KEY_FILENAME = "filename";
     private static final String KEY_PROPERTIES = "properties";
+    /** The content map's key for a file's text as written, the archive import included. */
+    static final String KEY_RAW_CONTENT = "rawContent";
     private static final String CONFIG_STATE_MODULE = "MODULE";
     private static final String CONFIG_STATE_MODULE_DEFAULT = "MODULE_DEFAULT";
     private static final String CONFIG_STATE_USER = "USER";
@@ -59,6 +60,9 @@ public class OsgiConfigService {
     private static final String METATYPE_PID_NOT_FOUND_LOG = "Metatype PID {} not found in bundle {}";
     private static final String INVALID_FILENAME_MESSAGE = "Invalid configuration filename: ";
     private static final String ACTION_CREATE = "Create";
+    private static final String ACTION_ACCESS = "Access";
+    // Not a credential (Sonar java:S2068): the comment line written above a Password attribute in a
+    // new file, telling the operator to keep its value encrypted.
     static final String PASSWORD_HINT_PREFIX = "# ";
     static final String PASSWORD_HINT_SUFFIX = " is a secret: keep it encrypted (ENC(...)), use the Encrypted checkbox of the visual editor";
 
@@ -204,7 +208,8 @@ public class OsgiConfigService {
 
     public List<Map<String, Object>> listFiles(boolean isRootUser) {
         if (karafEtcDir == null) {
-            LOGGER.error("karafEtcDir is null. System property 'karaf.etc' was: {}", System.getProperty("karaf.etc"));
+            String karafEtc = System.getProperty("karaf.etc");
+            LOGGER.error("karafEtcDir is null. System property 'karaf.etc' was: {}", karafEtc);
             return Collections.emptyList();
         }
         if (!karafEtcDir.exists()) {
@@ -259,7 +264,7 @@ public class OsgiConfigService {
         for (Map<String, Object> file : allFiles) {
             String name = (String) file.get("name");
             try {
-                String raw = (String) readFile(name, locale, isRootUser).get("rawContent");
+                String raw = (String) readFile(name, locale, isRootUser).get(KEY_RAW_CONTENT);
                 boolean nameMatch = name.toLowerCase(Locale.ROOT).contains(lowerSearch);
                 boolean contentMatch = raw != null && raw.toLowerCase(Locale.ROOT).contains(lowerSearch);
                 if (nameMatch || contentMatch) {
@@ -451,7 +456,7 @@ public class OsgiConfigService {
 
     public Map<String, Object> readFile(String filename, Locale locale, boolean isRootUser) throws IOException {
         String safeFilename = validateFilename(filename);
-        ensureFilenameAllowed(safeFilename, isRootUser, "Access");
+        ensureFilenameAllowed(safeFilename, isRootUser, ACTION_ACCESS);
 
         Path filePath = resolveConfigPath(safeFilename);
         if (!Files.exists(filePath)) {
@@ -464,7 +469,7 @@ public class OsgiConfigService {
 
         // Always read raw content for Monaco Support
         String rawContent = Files.readString(filePath, StandardCharsets.UTF_8);
-        result.put("rawContent", rawContent);
+        result.put(KEY_RAW_CONTENT, rawContent);
 
         enrichWithMetatype(result, safeFilename, type, locale);
 
@@ -484,7 +489,7 @@ public class OsgiConfigService {
      */
     public List<Map<String, Object>> findBundleUsage(String filename, boolean isRootUser) throws IOException {
         String safeFilename = validateFilename(filename);
-        ensureFilenameAllowed(safeFilename, isRootUser, "Access");
+        ensureFilenameAllowed(safeFilename, isRootUser, ACTION_ACCESS);
 
         Path filePath = resolveConfigPath(safeFilename);
         if (!Files.exists(filePath)) {
@@ -500,7 +505,7 @@ public class OsgiConfigService {
      */
     List<Map<String, Object>> bundleUsageOfName(String filename, boolean isRootUser) throws IOException {
         String safeFilename = validateFilename(filename);
-        ensureFilenameAllowed(safeFilename, isRootUser, "Access");
+        ensureFilenameAllowed(safeFilename, isRootUser, ACTION_ACCESS);
 
         BundleContext bundleContext = getBundleContext();
         if (bundleContext == null) {
@@ -943,7 +948,7 @@ public class OsgiConfigService {
         // MAX_RAW_CONTENT_BYTES was declared but never enforced, so rawContent of any size was
         // written straight to disk. Check before touching the filesystem, so an oversized payload
         // creates nothing.
-        Object rawContent = content.get("rawContent");
+        Object rawContent = content.get(KEY_RAW_CONTENT);
         if (rawContent instanceof String
                 && ((String) rawContent).getBytes(StandardCharsets.UTF_8).length > MAX_RAW_CONTENT_BYTES) {
             throw new IOException("Save denied: content exceeds the maximum allowed size of "
@@ -975,8 +980,8 @@ public class OsgiConfigService {
             // Universal Raw Content Handling
             // If the frontend sends "rawContent", we trust it completely and write it to
             // disk. This allows the frontend to handle encryption, formatting, and comments.
-            if (content.containsKey("rawContent")) {
-                ConfigFileCodec.writeRawContent(filePath, (String) content.get("rawContent"));
+            if (content.containsKey(KEY_RAW_CONTENT)) {
+                ConfigFileCodec.writeRawContent(filePath, (String) content.get(KEY_RAW_CONTENT));
             } else {
                 String type = getFileType(safeFilename);
                 if ("cfg".equals(type)) {
@@ -987,7 +992,7 @@ public class OsgiConfigService {
                     ConfigFileCodec.saveYaml(filePath, content.get(KEY_PROPERTIES));
                 }
             }
-        } catch (IOException e) {
+        } catch (IOException e) { // NOSONAR java:S2139 the [AUDIT] line names the recovery backup; the caller translates the rethrown error
             // Write failed: retain the backup so the operator can recover the prior content.
             LOGGER.error("[AUDIT] Save failed for {}; retained recovery backup {}", safeFilename,
                     backupPath == null ? "<none>" : backupPath.getFileName(), e);
@@ -1522,7 +1527,7 @@ public class OsgiConfigService {
         }
 
         boolean encrypted = false;
-        Object rawContent = content.get("rawContent");
+        Object rawContent = content.get(KEY_RAW_CONTENT);
         if (rawContent instanceof String) {
             encrypted = ENCRYPTED_PASSPHRASE_LINE.matcher((String) rawContent).find();
         }
@@ -1549,16 +1554,6 @@ public class OsgiConfigService {
     // SUPPORT-646: an upper bound on client-supplied raw content — a config file has no legitimate
     // reason to exceed this, and the cap prevents an unbounded write into karaf/etc.
     static final int MAX_RAW_CONTENT_BYTES = 5 * 1024 * 1024;
-
-
-    private void writeEmptyFile(Path filePath) throws IOException {
-        try (Writer writer = Files.newBufferedWriter(filePath, StandardCharsets.UTF_8);
-             java.io.BufferedWriter bufferedWriter = new java.io.BufferedWriter(writer)) {
-            bufferedWriter.write("");
-        }
-    }
-
-
 
     // The extensions in any case, as the listing admits them; the PID keeps its own case.
     private String normalizeConfigFilename(String filename) {
@@ -1588,7 +1583,7 @@ public class OsgiConfigService {
             return null;
         }
         String safeFilename = validateFilename(filename);
-        ensureFilenameAllowed(safeFilename, isRootUser, "Access");
+        ensureFilenameAllowed(safeFilename, isRootUser, ACTION_ACCESS);
         return "ENC(" + CryptoEngine.encryptBound(value, EnvelopeBinding.ofFile(safeFilename)) + ")";
     }
 
@@ -1616,7 +1611,7 @@ public class OsgiConfigService {
         }
 
         String safeFilename = validateFilename(filename);
-        ensureFilenameAllowed(safeFilename, isRootUser, "Access");
+        ensureFilenameAllowed(safeFilename, isRootUser, ACTION_ACCESS);
 
         Path filePath = resolveConfigPath(safeFilename);
         if (!Files.exists(filePath)) {

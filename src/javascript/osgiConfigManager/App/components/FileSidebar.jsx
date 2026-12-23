@@ -1,4 +1,5 @@
 import React from 'react';
+import PropTypes from 'prop-types';
 import {
     Paper,
     Typography,
@@ -29,7 +30,7 @@ import {
 // the hook fetches 500 ms after the last change.
 const COUNT_ANNOUNCE_DELAY_MS = 400;
 const DEEP_COUNT_ANNOUNCE_DELAY_MS = 700;
-const NAVIGATION_KEYS = ['ArrowDown', 'ArrowUp', 'Home', 'End'];
+const NAVIGATION_KEYS = new Set(['ArrowDown', 'ArrowUp', 'Home', 'End']);
 
 export const FileSidebar = ({
     files,
@@ -129,7 +130,7 @@ export const FileSidebar = ({
 
         // Nothing open yet, the ring is on the first file: ArrowDown goes on from it, as it shows.
         const currentIndex = activeFile ? processedFiles.indexOf(activeFile) : -1;
-        if (NAVIGATION_KEYS.includes(e.key)) {
+        if (NAVIGATION_KEYS.has(e.key)) {
             e.preventDefault();
             let nextIndex;
             if (e.key === 'ArrowDown') {
@@ -190,12 +191,12 @@ export const FileSidebar = ({
         if (!pending || loadingFiles) {
             return undefined;
         }
-        const timer = window.setTimeout(() => {
+        const timer = globalThis.setTimeout(() => {
             countPendingRef.current = null;
             const {t: translate, count} = latestCountRef.current;
             setCountMessage(count === 0 ? translate('app.noFileMatches') : translate('app.fileCount', {count}));
         }, pending.deep ? DEEP_COUNT_ANNOUNCE_DELAY_MS : COUNT_ANNOUNCE_DELAY_MS);
-        return () => window.clearTimeout(timer);
+        return () => globalThis.clearTimeout(timer);
     }, [filterKey, loadingFiles, files]);
 
     const isFiltering = Boolean(searchTerm) || searchInContent;
@@ -240,7 +241,7 @@ export const FileSidebar = ({
             </div>
 
             {/* Always mounted, empty until the user filters: see countMessage. */}
-            <div data-cy="file-list-count" role="status" style={VISUALLY_HIDDEN_STYLE}>{countMessage}</div>
+            <div data-cy="file-list-count" role="status" /* NOSONAR S6819: an explicit live region; <output> is not announced as one by every screen reader */ style={VISUALLY_HIDDEN_STYLE}>{countMessage}</div>
 
             {/* Refresh and deep search reload the list while a file is open, and showed nothing. Visual
                 only: the editor pane's status region announces a load that lasts. */}
@@ -261,7 +262,7 @@ export const FileSidebar = ({
 
             {/* File List: one Tab stop (the listbox), see activeName for the keys. Moonstone gives
                 every row tabIndex 0, which made each file a Tab stop that Enter did not open. */}
-            <div
+            <div // NOSONAR S6819: options are rich rows (status, badges) behind aria-activedescendant, which <select> cannot hold
                 className="osgi-file-list"
                 data-cy="file-list"
                 data-keyboard={keyboardMode ? 'true' : undefined}
@@ -276,7 +277,9 @@ export const FileSidebar = ({
                 onBlur={() => setKeyboardMode(false)}
                 onPointerDown={() => setKeyboardMode(false)}
             >
-                <Table role="presentation" style={{ width: '100%', tableLayout: 'fixed', overflow: 'hidden' }}>
+                {/* Moonstone's Table for its row styles only: role="presentation" takes its table semantics
+                    away, the listbox and its options are the structure. */}
+                <Table role="presentation" /* NOSONAR S5257: see above */ style={{ width: '100%', tableLayout: 'fixed', overflow: 'hidden' }}>
                     <TableBody role="presentation">
                         {processedFiles.map(f => {
                             const isSelected = selectedFile?.name === f.name;
@@ -356,4 +359,23 @@ export const FileSidebar = ({
             </div>
         </Paper>
     );
+};
+
+FileSidebar.propTypes = {
+    files: PropTypes.arrayOf(PropTypes.shape({
+        name: PropTypes.string.isRequired,
+        path: PropTypes.string,
+        enabled: PropTypes.bool,
+        configState: PropTypes.string
+    })).isRequired,
+    selectedFile: PropTypes.shape({
+        name: PropTypes.string.isRequired
+    }),
+    handleFileClick: PropTypes.func.isRequired,
+    searchTerm: PropTypes.string.isRequired,
+    setSearchTerm: PropTypes.func.isRequired,
+    searchInContent: PropTypes.bool,
+    setSearchInContent: PropTypes.func.isRequired,
+    loadingFiles: PropTypes.bool,
+    hasUnsaved: PropTypes.bool
 };

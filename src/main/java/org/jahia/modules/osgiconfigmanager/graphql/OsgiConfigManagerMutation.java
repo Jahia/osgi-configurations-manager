@@ -8,9 +8,11 @@ import org.jahia.modules.osgiconfigmanager.admin.OsgiConfigService;
 import org.jahia.modules.osgiconfigmanager.admin.PreferenceKeys;
 import org.jahia.modules.osgiconfigmanager.admin.UserPreferenceService;
 
+import javax.jcr.RepositoryException;
+
+import java.io.IOException;
 import java.util.Collections;
 import java.util.List;
-import java.util.Map;
 
 import com.fasterxml.jackson.databind.ObjectMapper;
 
@@ -35,7 +37,7 @@ public class OsgiConfigManagerMutation {
 
     @FunctionalInterface
     private interface ServiceCall<T> {
-        T run() throws Exception;
+        T run() throws IOException, RepositoryException;
     }
 
     private <T> T audited(String action, String filename, ServiceCall<T> call) {

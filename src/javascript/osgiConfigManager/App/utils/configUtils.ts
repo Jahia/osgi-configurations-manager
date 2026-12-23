@@ -26,7 +26,7 @@ export const parseData = (data: any): ConfigNode => {
     if (data === null || data === undefined) return { value: '', encrypted: false };
 
     if (Array.isArray(data)) {
-        return (data as any[]).map(item => parseData(item));
+        return data.map(item => parseData(item));
     }
 
     if (typeof data === 'object') {
@@ -79,6 +79,20 @@ export const prepareDataForSave = async (data: any): Promise<any> => {
     return result;
 };
 
+/**
+ * Count the backslashes ending a string. An ODD count means the last one escapes the line break,
+ * i.e. it is an active continuation marker; an EVEN count means they escape each other.
+ */
+const countTrailingBackslashes = (str: string): number => {
+    let count = 0;
+    let i = str.length - 1;
+    while (i >= 0 && str[i] === '\\') {
+        count++;
+        i--;
+    }
+    return count;
+};
+
 export const parseCfgContent = (content: string): any[] => {
     const rawLines = content.split(/\r?\n/);
     if (rawLines.length > 0 && rawLines[rawLines.length - 1] === '') {
@@ -89,17 +103,6 @@ export const parseCfgContent = (content: string): any[] => {
     let logicalLine = '';
     let inContinuation = false;
 
-    // Helper to count trailing backslashes to detect escaped backslash vs continuation
-    const countTrailingBackslashes = (str: string): number => {
-        let count = 0;
-        let i = str.length - 1;
-        while (i >= 0 && str[i] === '\\') {
-            count++;
-            i--;
-        }
-        return count;
-    };
-
     const parsePropertyLine = (line: string) => {
         // Edge case: if continuation resulted in empty line, treat as empty?
         // But invalid property usually.
@@ -108,12 +111,12 @@ export const parseCfgContent = (content: string): any[] => {
         const eqIndex = line.indexOf('=');
         const colIndex = line.indexOf(':');
 
-        if (eqIndex !== -1 && colIndex !== -1) {
-            separatorIndex = Math.min(eqIndex, colIndex);
-        } else if (eqIndex !== -1) {
+        if (eqIndex === -1) {
+            separatorIndex = colIndex;
+        } else if (colIndex === -1) {
             separatorIndex = eqIndex;
         } else {
-            separatorIndex = colIndex;
+            separatorIndex = Math.min(eqIndex, colIndex);
         }
 
         if (separatorIndex !== -1) {
@@ -137,8 +140,7 @@ export const parseCfgContent = (content: string): any[] => {
         return { type: { value: 'comment', isLeaf: true }, value: { value: line, isLeaf: true } };
     };
 
-    for (let i = 0; i < rawLines.length; i++) {
-        const line = rawLines[i];
+    for (const line of rawLines) {
         const trimmed = line.trim();
 
         // Check for comment or empty line
@@ -193,95 +195,88 @@ export const parseCfgContent = (content: string): any[] => {
 };
 
 
+// The isLeaf of an updated node: a new node is a leaf, unless the update sets isLeaf itself; an
+// existing node keeps its own, a leaf by default.
+const leafFlagOf = (isNewNode: boolean, field: string, value: any, existing: any): any => {
+    if (!isNewNode) {
+        return existing.isLeaf ?? true;
+    }
+    return field === 'isLeaf' ? value : true;
+};
+
+// The node at the end of the path, with the field updated.
+const updatedNode = (existing: any, field: string, value: any, isNewNode: boolean): any => {
+    const node = {
+        ...existing,
+        [field]: value,
+        isLeaf: leafFlagOf(isNewNode, field, value, existing)
+    };
+
+    // Ensure isLeaf is explicitly false if we are creating a container
+    if (isNewNode && (value === '{}' || value === '[]')) {
+        node.isLeaf = false;
+        node.value = undefined;
+    }
+    return node;
+};
+
+// The child the path goes through, created when missing: an array when the next step is an index.
+// Number() first: the global isNaN used before converted its argument the same way.
+const childOrNew = (child: any, nextStep: string | number): any => child || (Number.isNaN(Number(nextStep)) ? {} : []);
+
 /**
  * Deeply update a value in the properties tree
  */
 export const updateStateDeep = (obj: any, pathIdx: number, pathArray: (string | number)[], field: string, value: any, isNewNode: boolean = false): any => {
     const key = pathArray[pathIdx];
 
-    if (pathIdx === pathArray.length - 1) {
-        // We reached the target node
+    if (pathIdx < pathArray.length - 1) {
+        // Traverse deeper
+        const child = updateStateDeep(childOrNew(obj[key], pathArray[pathIdx + 1]), pathIdx + 1, pathArray, field, value);
         if (Array.isArray(obj)) {
             const newArr = [...obj];
-            const existing = newArr[key as number] || {};
-            newArr[key as number] = {
-                ...existing,
-                [field]: value,
-                isLeaf: isNewNode ? (field === 'isLeaf' ? value : true) : (existing.isLeaf ?? true)
-            };
-
-            // Ensure isLeaf is explicitly false if we are creating a container
-            if (isNewNode && (value === '{}' || value === '[]')) {
-                newArr[key as number].isLeaf = false;
-                newArr[key as number].value = undefined;
-            }
-
+            newArr[key as number] = child;
             return newArr;
         }
-
-        const isNewKey = obj[key] === undefined;
-        let existing = obj[key] || {};
-
-        // Fix: If existing is a primitive (string) or has no structure but we are adding a field,
-        // we must convert it to an object structure { value: primitive } first.
-        if (typeof existing !== 'object' || existing === null) {
-            existing = { value: existing, isLeaf: true };
-        }
-
-        const nextObj = {
+        return {
             ...obj,
-            [key]: {
-                ...existing,
-                [field]: value,
-                isLeaf: isNewNode ? (field === 'isLeaf' ? value : true) : (existing.isLeaf ?? true)
-            }
+            [key]: child
         };
-
-        // Ensure isLeaf is explicitly false if we are creating a container
-        if (isNewNode && (value === '{}' || value === '[]')) {
-            nextObj[key].isLeaf = false;
-            nextObj[key].value = undefined;
-        }
-
-        // If it's a new property and we have an order list, update it
-        if (isNewKey && obj._order && !obj._order.includes(key)) {
-            nextObj._order = [...obj._order, key];
-        }
-
-        return nextObj;
     }
 
-    // Traverse deeper
+    // We reached the target node
     if (Array.isArray(obj)) {
         const newArr = [...obj];
-        // @ts-ignore
-        newArr[key] = updateStateDeep(obj[key] || (isNaN(pathArray[pathIdx + 1] as number) ? {} : []), pathIdx + 1, pathArray, field, value);
+        newArr[key as number] = updatedNode(newArr[key as number] || {}, field, value, isNewNode);
         return newArr;
     }
 
-    return {
+    const isNewKey = obj[key] === undefined;
+    let existing = obj[key] || {};
+
+    // Fix: If existing is a primitive (string) or has no structure but we are adding a field,
+    // we must convert it to an object structure { value: primitive } first.
+    if (typeof existing !== 'object' || existing === null) {
+        existing = { value: existing, isLeaf: true };
+    }
+
+    const nextObj = {
         ...obj,
-        [key]: updateStateDeep(obj[key] || (isNaN(pathArray[pathIdx + 1] as number) ? {} : []), pathIdx + 1, pathArray, field, value)
+        [key]: updatedNode(existing, field, value, isNewNode)
     };
+
+    // If it's a new property and we have an order list, update it
+    if (isNewKey && obj._order && !obj._order.includes(key)) {
+        nextObj._order = [...obj._order, key];
+    }
+
+    return nextObj;
 };
 
 /**
  * Converts the properties object back to a .cfg text format for display in Diff View.
  * It attempts to respect the _order if present, otherwise sorts alphabetically.
  */
-/**
- * Count the backslashes ending a string. An ODD count means the last one escapes the line break,
- * i.e. it is an active continuation marker; an EVEN count means they escape each other.
- */
-const countTrailingBackslashes = (str: string): number => {
-    let count = 0;
-    let i = str.length - 1;
-    while (i >= 0 && str[i] === '\\') {
-        count++;
-        i--;
-    }
-    return count;
-};
 
 /**
  * Give every continued line of a value its trailing "\" marker.
@@ -349,6 +344,15 @@ const withLineContinuations = (key: string, value: any): any => {
     }).join('\n');
 };
 
+// UTF-16 code unit order, which Array#sort uses without a compare function: a properties tree with
+// no recorded order is written in it, and localeCompare would order its keys differently.
+const byCodeUnit = (a: string, b: string): number => {
+    if (a < b) {
+        return -1;
+    }
+    return a > b ? 1 : 0;
+};
+
 export const toCfgFormat = (data: any): string => {
     if (!data) return '';
     if (Array.isArray(data)) {
@@ -360,7 +364,7 @@ export const toCfgFormat = (data: any): string => {
             // Direct Encryption: No auto wrapping needed if value is already ENC(...)
 
             // If value is null/undefined, ensure empty string
-            if (value === undefined || value === null) value = '';
+            value ??= '';
 
             if (type === 'empty') return '';
             if (type === 'comment') {
@@ -380,7 +384,7 @@ export const toCfgFormat = (data: any): string => {
 
     const flatten = (obj: any, prefix = ''): { key: string, value: any }[] => {
         let result: { key: string, value: any }[] = [];
-        const keys = obj._order || Object.keys(obj).sort();
+        const keys = obj._order || Object.keys(obj).sort(byCodeUnit);
 
         for (const key of keys) {
             if (key === '_order') continue;
@@ -405,6 +409,26 @@ export const toCfgFormat = (data: any): string => {
     lines = flatProps.map(p => `${p.key} = ${withLineContinuations(p.key, p.value)}`);
     return lines.join('\n') + '\n';
 };
+// A plain loop, not every(): every() skips the holes of a sparse array.
+const isDeepEqualArray = (x: any[], y: any[]): boolean => {
+    if (x.length !== y.length) return false;
+    for (let i = 0; i < x.length; i++) {
+        if (!isDeepEqual(x[i], y[i])) return false;
+    }
+    return true;
+};
+
+const isDeepEqualObject = (x: any, y: any): boolean => {
+    const kx = Object.keys(x);
+    const ky = Object.keys(y);
+    if (kx.length !== ky.length) return false;
+    for (const k of kx) {
+        if (!Object.hasOwn(y, k)) return false;
+        if (!isDeepEqual(x[k], y[k])) return false;
+    }
+    return true;
+};
+
 // Basic deep equal
 export const isDeepEqual = (x: any, y: any): boolean => {
     if (x === y) return true;
@@ -415,22 +439,11 @@ export const isDeepEqual = (x: any, y: any): boolean => {
     if (x instanceof RegExp && y instanceof RegExp) return x.toString() === y.toString();
 
     if (Array.isArray(x) && Array.isArray(y)) {
-        if (x.length !== y.length) return false;
-        for (let i = 0; i < x.length; i++) {
-            if (!isDeepEqual(x[i], y[i])) return false;
-        }
-        return true;
+        return isDeepEqualArray(x, y);
     }
 
     if (typeof x === 'object' && !Array.isArray(x) && !Array.isArray(y)) {
-        const kx = Object.keys(x);
-        const ky = Object.keys(y);
-        if (kx.length !== ky.length) return false;
-        for (const k of kx) {
-            if (!Object.prototype.hasOwnProperty.call(y, k)) return false;
-            if (!isDeepEqual(x[k], y[k])) return false;
-        }
-        return true;
+        return isDeepEqualObject(x, y);
     }
 
     return false;

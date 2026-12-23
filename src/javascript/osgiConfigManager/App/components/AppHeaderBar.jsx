@@ -1,4 +1,5 @@
 import React from 'react';
+import PropTypes from 'prop-types';
 import {
     Separator,
     Typography,
@@ -86,4 +87,18 @@ export const AppHeaderBar = ({
             />
         </header>
     );
+};
+
+AppHeaderBar.propTypes = {
+    title: PropTypes.node.isRequired,
+    onCreate: PropTypes.func.isRequired,
+    onUploadClick: PropTypes.func.isRequired,
+    onUploadFileChange: PropTypes.func.isRequired,
+    onExport: PropTypes.func.isRequired,
+    onRefresh: PropTypes.func.isRequired,
+    // The hidden file input, which onUploadClick opens.
+    uploadInputRef: PropTypes.oneOfType([
+        PropTypes.func,
+        PropTypes.shape({current: PropTypes.object})
+    ])
 };

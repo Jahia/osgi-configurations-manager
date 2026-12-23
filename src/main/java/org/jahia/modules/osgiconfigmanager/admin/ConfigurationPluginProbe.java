@@ -14,6 +14,7 @@ import java.time.Instant;
 import java.util.Collections;
 import java.util.LinkedHashMap;
 import java.util.Map;
+import java.util.concurrent.atomic.AtomicReference;
 
 /**
  * A consumer that exists to be observed. It has its own PID and receives its configuration the way
@@ -51,29 +52,40 @@ public class ConfigurationPluginProbe {
         String probe_plain() default "";
     }
 
-    private volatile Map<String, String> deliveredShapes = Collections.emptyMap();
-    private volatile String receivedAt;
+    /** What the last delivery was, immutable: a new delivery replaces it whole. */
+    private static final class Delivery {
+        static final Delivery NONE = new Delivery(Collections.emptyMap(), null);
+
+        final Map<String, String> shapes;
+        final String receivedAt;
+
+        Delivery(Map<String, String> shapes, String receivedAt) {
+            this.shapes = shapes;
+            this.receivedAt = receivedAt;
+        }
+    }
+
+    // Written by the SCR thread, read by request threads: published as one immutable object.
+    private final AtomicReference<Delivery> delivery = new AtomicReference<>(Delivery.NONE);
 
     @Activate
     @Modified
     public void activate(Map<String, Object> properties) {
-        deliveredShapes = describe(properties);
-        receivedAt = Instant.now().toString();
+        delivery.set(new Delivery(describe(properties), Instant.now().toString()));
     }
 
     @Deactivate
     public void deactivate() {
-        deliveredShapes = Collections.emptyMap();
-        receivedAt = null;
+        delivery.set(Delivery.NONE);
     }
 
     /** Key -> {@code plaintext} | {@code encrypted}, for the properties of the last delivery. */
     public Map<String, String> deliveredShapes() {
-        return deliveredShapes;
+        return delivery.get().shapes;
     }
 
     public String receivedAt() {
-        return receivedAt;
+        return delivery.get().receivedAt;
     }
 
     /**

@@ -4,7 +4,7 @@
 export const MODULE_APPS_PATH = '/modules/osgi-configurations-manager/javascript/apps/';
 
 export const ownMonacoWorkerUrl = label => {
-    const basePath = (window.contextJsParameters?.contextPath || '') + MODULE_APPS_PATH;
+    const basePath = (globalThis.contextJsParameters?.contextPath || '') + MODULE_APPS_PATH;
     return basePath + (label === 'yaml' ? 'yaml.worker.js' : 'editor.worker.js');
 };
 

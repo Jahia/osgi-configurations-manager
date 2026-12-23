@@ -27,6 +27,7 @@ import java.util.LinkedHashSet;
 import java.util.List;
 import java.util.Locale;
 import java.util.Map;
+import java.util.Optional;
 import java.util.Set;
 import java.util.TreeSet;
 import java.util.regex.Matcher;
@@ -65,8 +66,25 @@ final class ConfigArchive {
     static final String ABSENT = "ABSENT";
     static final String UNKNOWN = "UNKNOWN";
 
+    // The keys of the archive's JSON and of the preview's answer.
+    private static final String NAME = "name";
+    private static final String VALUE = "value";
+    private static final String CONTENT = "content";
+    private static final String SECRETS = "secrets";
+    private static final String UNDECRYPTABLE = "undecryptable";
+    private static final String BUNDLES = "bundles";
+    private static final String FILES = "files";
+    private static final String EXPORTED_AT = "exportedAt";
+    private static final String JAHIA_VERSION = "jahiaVersion";
+    private static final String SYMBOLIC_NAME = "symbolicName";
+    private static final String VERSION = "version";
+    private static final String COMPARISON = "comparison";
+    /** A bundle that uses the configuration, whatever the kind of use: any kind but METATYPE. */
+    private static final String USES = "USES";
+
     private static final String TOO_LARGE_TO_EXPORT =
             "The selected files are too large for one archive: export them in several archives";
+    private static final String DAMAGED = "The archive is damaged";
     private static final Logger LOGGER = LoggerFactory.getLogger(ConfigArchive.class);
     private static final Pattern LOG_UNSAFE = Pattern.compile("[\\p{Cntrl}\\u2028\\u2029]");
     private static final ObjectMapper MAPPER = new ObjectMapper();
@@ -102,69 +120,96 @@ final class ConfigArchive {
         Set<String> exported = new HashSet<>();
         long totalBytes = 0;
         for (String name : requested) {
-            String safeName = service.validateFilename(name);
-            // The same rule as when an archive is opened: an export must never make one an import refuses.
-            if (!exported.add(fileKey(safeName))) {
-                throw new IOException("The file " + safeName + " is selected more than once");
-            }
-            if (ConfigFileFilter.isConfigurationFileOf(OsgiConfigService.SELF_CONFIG_PID, safeName)) {
-                throw new ConfigAccessDeniedException("Export denied: " + safeName
-                        + " is the manager's own configuration, which holds the encryption secret");
-            }
-            service.ensureArchiveFileAllowed(safeName, isRootUser, "Export");
+            String safeName = exportableName(name, exported, isRootUser);
             Path path = service.resolveConfigPath(safeName);
-            if (!Files.exists(path)) {
-                throw new ConfigNotFoundException("File not found: " + safeName);
-            }
-            long size = Files.size(path);
-            if (size > OsgiConfigService.MAX_RAW_CONTENT_BYTES) {
-                throw new IOException("Export denied: " + safeName + " exceeds the maximum allowed size");
-            }
             // Before reading it: 500 files of 5 MiB would otherwise all be in memory before any limit applies.
-            totalBytes += size;
+            totalBytes += exportedSize(safeName, path);
             if (totalBytes > ConfigArchiveCodec.MAX_PAYLOAD_BYTES) {
                 throw new IOException(TOO_LARGE_TO_EXPORT);
             }
-            String content = Files.readString(path, StandardCharsets.UTF_8);
-
-            List<Map<String, String>> secrets = new ArrayList<>();
-            int undecryptable = 0;
-            String binding = EnvelopeBinding.ofFile(safeName);
-            for (String envelope : envelopesIn(content)) {
-                try {
-                    String value = CryptoEngine.decryptBound(envelope.substring(4, envelope.length() - 1), binding);
-                    Map<String, String> secret = new LinkedHashMap<>();
-                    secret.put("envelope", envelope);
-                    secret.put("value", value);
-                    secrets.add(secret);
-                } catch (IllegalStateException e) {
-                    undecryptable++;
-                }
-            }
+            Map<String, Object> file = exportedFile(safeName, Files.readString(path, StandardCharsets.UTF_8), isRootUser);
+            int undecryptable = (Integer) file.get(UNDECRYPTABLE);
             if (undecryptable > 0) {
                 Map<String, Object> warning = new LinkedHashMap<>();
-                warning.put("name", safeName);
-                warning.put("undecryptable", undecryptable);
+                warning.put(NAME, safeName);
+                warning.put(UNDECRYPTABLE, undecryptable);
                 warnings.add(warning);
             }
-
-            Map<String, Object> file = new LinkedHashMap<>();
-            file.put("name", safeName);
-            file.put("content", content);
-            file.put("secrets", secrets);
-            file.put("undecryptable", undecryptable);
-            file.put("bundles", bundlesOf(safeName, isRootUser));
             files.add(file);
         }
 
         Instant now = Instant.now();
+        byte[] sealed = seal(files, password, now);
+        LOGGER.info("[AUDIT] Exported {} configuration file(s) into an archive", files.size());
+
+        Map<String, Object> result = new LinkedHashMap<>();
+        result.put("archive", Base64.getEncoder().encodeToString(sealed));
+        result.put("fileName", "osgi-configurations-" + FILE_STAMP.format(now) + ".ocmx");
+        result.put(FILES, files.size());
+        result.put("warnings", warnings);
+        return result;
+    }
+
+    /** The name of a file the caller asked to export, once checked as a read of that file. */
+    private String exportableName(String name, Set<String> exported, boolean isRootUser) throws IOException {
+        String safeName = service.validateFilename(name);
+        // The same rule as when an archive is opened: an export must never make one an import refuses.
+        if (!exported.add(fileKey(safeName))) {
+            throw new IOException("The file " + safeName + " is selected more than once");
+        }
+        if (ConfigFileFilter.isConfigurationFileOf(OsgiConfigService.SELF_CONFIG_PID, safeName)) {
+            throw new ConfigAccessDeniedException("Export denied: " + safeName
+                    + " is the manager's own configuration, which holds the encryption secret");
+        }
+        service.ensureArchiveFileAllowed(safeName, isRootUser, "Export");
+        return safeName;
+    }
+
+    private static long exportedSize(String safeName, Path path) throws IOException {
+        if (!Files.exists(path)) {
+            throw new ConfigNotFoundException("File not found: " + safeName);
+        }
+        long size = Files.size(path);
+        if (size > OsgiConfigService.MAX_RAW_CONTENT_BYTES) {
+            throw new IOException("Export denied: " + safeName + " exceeds the maximum allowed size");
+        }
+        return size;
+    }
+
+    /** One file of the archive: its text as stored, and its envelopes in clear, decrypted with its own binding. */
+    private Map<String, Object> exportedFile(String safeName, String content, boolean isRootUser) throws IOException {
+        List<Map<String, String>> secrets = new ArrayList<>();
+        int undecryptable = 0;
+        String binding = EnvelopeBinding.ofFile(safeName);
+        for (String envelope : envelopesIn(content)) {
+            try {
+                String value = CryptoEngine.decryptBound(envelope.substring(4, envelope.length() - 1), binding);
+                Map<String, String> secret = new LinkedHashMap<>();
+                secret.put("envelope", envelope);
+                secret.put(VALUE, value);
+                secrets.add(secret);
+            } catch (IllegalStateException e) {
+                undecryptable++;
+            }
+        }
+
+        Map<String, Object> file = new LinkedHashMap<>();
+        file.put(NAME, safeName);
+        file.put(CONTENT, content);
+        file.put(SECRETS, secrets);
+        file.put(UNDECRYPTABLE, undecryptable);
+        file.put(BUNDLES, bundlesOf(safeName, isRootUser).orElse(null));
+        return file;
+    }
+
+    /** The sealed archive, within the limits an import applies, so that an archive that was exported can always be imported. */
+    private static byte[] seal(List<Map<String, Object>> files, char[] password, Instant now) throws IOException {
         Map<String, Object> payload = new LinkedHashMap<>();
         payload.put("format", FORMAT);
-        payload.put("exportedAt", now.toString());
-        payload.put("jahiaVersion", jahiaVersion());
-        payload.put("files", files);
+        payload.put(EXPORTED_AT, now.toString());
+        payload.put(JAHIA_VERSION, jahiaVersion());
+        payload.put(FILES, files);
 
-        // The limits an import applies, so that an archive that was exported can always be imported.
         byte[] json = MAPPER.writeValueAsBytes(payload);
         if (json.length > ConfigArchiveCodec.MAX_PAYLOAD_BYTES) {
             throw new IOException(TOO_LARGE_TO_EXPORT);
@@ -173,57 +218,56 @@ final class ConfigArchive {
         if (sealed.length > MAX_ARCHIVE_BYTES) {
             throw new IOException(TOO_LARGE_TO_EXPORT);
         }
-        LOGGER.info("[AUDIT] Exported {} configuration file(s) into an archive", files.size());
-
-        Map<String, Object> result = new LinkedHashMap<>();
-        result.put("archive", Base64.getEncoder().encodeToString(sealed));
-        result.put("fileName", "osgi-configurations-" + FILE_STAMP.format(now) + ".ocmx");
-        result.put("files", files.size());
-        result.put("warnings", warnings);
-        return result;
+        return sealed;
     }
 
     /**
      * Who uses the file's configuration: {@code users} (bound, components, managed services) and
-     * {@code metatype} (the bundle describing it). Null when this caller may not know it, as for
-     * the bundleUsage query, which refuses a file that resolves to a hidden configuration.
+     * {@code metatype} (the bundle describing it). Empty when this caller may not know it, as for
+     * the bundleUsage query, which refuses a file that resolves to a hidden configuration: the
+     * archive then holds null, which the preview reports as UNKNOWN.
      */
-    private Map<String, Object> bundlesOf(String filename, boolean isRootUser) throws IOException {
+    private Optional<Map<String, Object>> bundlesOf(String filename, boolean isRootUser) throws IOException {
         List<Map<String, Object>> usage;
         try {
             usage = service.findBundleUsage(filename, isRootUser);
         } catch (ConfigAccessDeniedException e) {
-            return null;
+            return Optional.empty();
         }
         List<Map<String, Object>> users = new ArrayList<>();
         List<Map<String, Object>> metatype = new ArrayList<>();
         for (Map<String, Object> entry : usage) {
             Map<String, Object> bundle = new LinkedHashMap<>();
-            bundle.put("symbolicName", entry.get("symbolicName"));
-            bundle.put("name", entry.get("name"));
-            bundle.put("version", entry.get("version"));
-            Collection<?> usages = entry.get("usages") instanceof Collection ? (Collection<?>) entry.get("usages") : List.of();
-            boolean describes = false;
-            boolean uses = false;
-            for (Object usageEntry : usages) {
-                Object kind = usageEntry instanceof Map ? ((Map<?, ?>) usageEntry).get("kind") : null;
-                if ("METATYPE".equals(kind)) {
-                    describes = true;
-                } else if (kind != null) {
-                    uses = true;
-                }
-            }
-            if (uses) {
+            bundle.put(SYMBOLIC_NAME, entry.get(SYMBOLIC_NAME));
+            bundle.put(NAME, entry.get(NAME));
+            bundle.put(VERSION, entry.get(VERSION));
+            Object usages = entry.get(ConfigurationUsageLookup.USAGES);
+            Set<String> kinds = kindsOf(usages instanceof Collection ? (Collection<?>) usages : List.of());
+            if (kinds.contains(USES)) {
                 users.add(bundle);
             }
-            if (describes) {
+            if (kinds.contains(ConfigurationUsageLookup.METATYPE)) {
                 metatype.add(bundle);
             }
         }
         Map<String, Object> bundles = new LinkedHashMap<>();
         bundles.put("users", users);
         bundles.put("metatype", metatype);
-        return bundles;
+        return Optional.of(bundles);
+    }
+
+    /** METATYPE when one usage describes the configuration, USES when one uses it. */
+    private static Set<String> kindsOf(Collection<?> usages) {
+        Set<String> kinds = new HashSet<>();
+        for (Object usageEntry : usages) {
+            Object kind = usageEntry instanceof Map ? ((Map<?, ?>) usageEntry).get("kind") : null;
+            if (ConfigurationUsageLookup.METATYPE.equals(kind)) {
+                kinds.add(ConfigurationUsageLookup.METATYPE);
+            } else if (kind != null) {
+                kinds.add(USES);
+            }
+        }
+        return kinds;
     }
 
     // ---------------------------------------------------------------- preview
@@ -231,25 +275,25 @@ final class ConfigArchive {
     Map<String, Object> preview(String archive, char[] password, boolean isRootUser) throws IOException {
         Payload payload = open(archive, password);
         Map<String, Object> result = new LinkedHashMap<>();
-        result.put("exportedAt", payload.exportedAt);
+        result.put(EXPORTED_AT, payload.exportedAt);
         result.put("jahia", jahiaComparison(payload.jahiaVersion));
 
         Set<String> existing = new HashSet<>();
         for (Map<String, Object> file : service.listFiles(isRootUser)) {
-            existing.add(String.valueOf(file.get("name")));
+            existing.add(String.valueOf(file.get(NAME)));
         }
 
         List<Map<String, Object>> files = new ArrayList<>();
         for (ArchivedFile file : payload.files) {
             files.add(previewFile(file, existing, isRootUser));
         }
-        result.put("files", files);
+        result.put(FILES, files);
         return result;
     }
 
     private Map<String, Object> previewFile(ArchivedFile file, Set<String> existing, boolean isRootUser) throws IOException {
         Map<String, Object> entry = new LinkedHashMap<>();
-        entry.put("name", file.name);
+        entry.put(NAME, file.name);
         String refusal = refusalFor(file.name, isRootUser);
         entry.put("allowed", refusal == null);
         if (refusal != null) {
@@ -259,67 +303,91 @@ final class ConfigArchive {
 
         boolean exists = Files.exists(service.resolveConfigPath(file.name));
         entry.put("action", exists ? "OVERWRITE" : "CREATE");
-        String stem = ConfigFileFilter.configurationStem(file.name);
+        entry.put("sameConfiguration", sameConfiguration(file.name, existing));
+
+        entry.put(SECRETS, file.secrets.size());
+        entry.put(UNDECRYPTABLE, file.undecryptable);
+
+        List<Map<String, Object>> comparisons = file.bundles == null
+                ? new ArrayList<>()
+                : compareBundles(file.name, referenceBundles(file.bundles), isRootUser);
+        entry.put("reference", referenceOf(file.bundles));
+        entry.put(BUNDLES, comparisons);
+
+        ObjectClassDefinition definition = service.metatypeForFile(file.name);
+        // Empty without a Metatype, where isSecret then falls back to the names alone.
+        Map<String, Integer> attributeTypes = attributeTypes(definition);
+        Map<String, String> values = valuesOf(file.name, file.content);
+        boolean metatypeChecked = definition != null && comparisons.stream()
+                .anyMatch(comparison -> !SAME.equals(comparison.get(COMPARISON)) && !ABSENT.equals(comparison.get(COMPARISON)));
+        entry.put("unknownKeys", metatypeChecked ? unknownKeys(values, attributeTypes) : new ArrayList<>());
+        entry.put("metatypeChecked", metatypeChecked);
+        entry.put("clearSecrets", clearSecrets(values, attributeTypes));
+        return entry;
+    }
+
+    /** The other files of this instance that hold the same configuration, by name. */
+    private static List<String> sameConfiguration(String name, Set<String> existing) {
+        String stem = ConfigFileFilter.configurationStem(name);
         List<String> sameConfiguration = new ArrayList<>();
         for (String other : existing) {
-            if (!other.equals(file.name) && ConfigFileFilter.configurationStem(other).equals(stem)) {
+            if (!other.equals(name) && ConfigFileFilter.configurationStem(other).equals(stem)) {
                 sameConfiguration.add(other);
             }
         }
         sameConfiguration.sort(Comparator.naturalOrder());
-        entry.put("sameConfiguration", sameConfiguration);
+        return sameConfiguration;
+    }
 
-        entry.put("secrets", file.secrets.size());
-        entry.put("undecryptable", file.undecryptable);
+    /** Which bundles of the archive the preview compares: the users, else the Metatype's. */
+    private static String referenceOf(Bundles bundles) {
+        if (bundles == null) {
+            return UNKNOWN;
+        }
+        if (!bundles.users.isEmpty()) {
+            return "USERS";
+        }
+        return bundles.metatype.isEmpty() ? "NONE" : "METATYPE";
+    }
 
+    private static List<Map<String, Object>> referenceBundles(Bundles bundles) {
+        if (!bundles.users.isEmpty()) {
+            return bundles.users;
+        }
+        return bundles.metatype;
+    }
+
+    private List<Map<String, Object>> compareBundles(String filename, List<Map<String, Object>> referenceBundles, boolean isRootUser) {
+        Set<String> usedHere = bundlesUsingHere(filename, isRootUser);
+        BundleContext context = service.getBundleContext();
+        Bundle[] installed = context == null ? null : context.getBundles();
         List<Map<String, Object>> comparisons = new ArrayList<>();
-        String reference = UNKNOWN;
-        if (file.bundles != null) {
-            List<Map<String, Object>> referenceBundles;
-            if (!file.bundles.users.isEmpty()) {
-                reference = "USERS";
-                referenceBundles = file.bundles.users;
-            } else if (!file.bundles.metatype.isEmpty()) {
-                reference = "METATYPE";
-                referenceBundles = file.bundles.metatype;
-            } else {
-                reference = "NONE";
-                referenceBundles = List.of();
-            }
-            Set<String> usedHere = bundlesUsingHere(file.name, isRootUser);
-            BundleContext context = service.getBundleContext();
-            Bundle[] installed = context == null ? null : context.getBundles();
-            for (Map<String, Object> bundle : referenceBundles) {
-                comparisons.add(compareBundle(bundle, installed, usedHere));
-            }
+        for (Map<String, Object> bundle : referenceBundles) {
+            comparisons.add(compareBundle(bundle, installed, usedHere));
         }
-        entry.put("reference", reference);
-        entry.put("bundles", comparisons);
+        return comparisons;
+    }
 
-        ObjectClassDefinition definition = service.metatypeForFile(file.name);
-        Map<String, Integer> attributeTypes = attributeTypes(definition);
-        Map<String, String> values = valuesOf(file.name, file.content);
-        boolean versionsDiffer = comparisons.stream()
-                .anyMatch(comparison -> !SAME.equals(comparison.get("comparison")) && !ABSENT.equals(comparison.get("comparison")));
+    /** The file's keys that its Metatype does not declare, framework keys left out. */
+    private static List<String> unknownKeys(Map<String, String> values, Map<String, Integer> attributeTypes) {
         List<String> unknownKeys = new ArrayList<>();
-        if (versionsDiffer && attributeTypes != null) {
-            for (String key : values.keySet()) {
-                if (!attributeTypes.containsKey(key) && !FRAMEWORK_KEY.matcher(key).matches()) {
-                    unknownKeys.add(key);
-                }
+        for (String key : values.keySet()) {
+            if (!attributeTypes.containsKey(key) && !FRAMEWORK_KEY.matcher(key).matches()) {
+                unknownKeys.add(key);
             }
         }
-        entry.put("unknownKeys", unknownKeys);
-        entry.put("metatypeChecked", versionsDiffer && attributeTypes != null);
+        return unknownKeys;
+    }
 
+    /** The secrets the file holds in clear: not empty and not an envelope. */
+    private static List<String> clearSecrets(Map<String, String> values, Map<String, Integer> attributeTypes) {
         List<String> clearSecrets = new ArrayList<>();
         for (Map.Entry<String, String> value : values.entrySet()) {
             if (isSecret(value.getKey(), attributeTypes) && !isEnvelope(value.getValue()) && !value.getValue().isEmpty()) {
                 clearSecrets.add(value.getKey());
             }
         }
-        entry.put("clearSecrets", clearSecrets);
-        return entry;
+        return clearSecrets;
     }
 
     /** Why this caller may not import this file here, or null: the checks of a save. */
@@ -347,7 +415,7 @@ final class ConfigArchive {
         Set<String> names = new HashSet<>();
         try {
             for (Map<String, Object> entry : service.bundleUsageOfName(filename, isRootUser)) {
-                names.add(String.valueOf(entry.get("symbolicName")));
+                names.add(String.valueOf(entry.get(SYMBOLIC_NAME)));
             }
         } catch (IOException | RuntimeException e) {
             LOGGER.debug("No bundle usage for the import preview of {}", logValue(filename), e);
@@ -362,11 +430,11 @@ final class ConfigArchive {
      * means "no bundle of that name uses this configuration here", installed or not.
      */
     static Map<String, Object> compareBundle(Map<String, Object> archived, Bundle[] bundles, Set<String> usedHere) {
-        String symbolicName = String.valueOf(archived.get("symbolicName"));
-        String archivedVersion = String.valueOf(archived.get("version"));
+        String symbolicName = String.valueOf(archived.get(SYMBOLIC_NAME));
+        String archivedVersion = String.valueOf(archived.get(VERSION));
         Map<String, Object> comparison = new LinkedHashMap<>();
-        comparison.put("symbolicName", symbolicName);
-        comparison.put("name", archived.get("name"));
+        comparison.put(SYMBOLIC_NAME, symbolicName);
+        comparison.put(NAME, archived.get(NAME));
         comparison.put("archiveVersion", archivedVersion);
 
         List<Bundle> installed = new ArrayList<>();
@@ -378,7 +446,7 @@ final class ConfigArchive {
             }
         }
         if (installed.isEmpty()) {
-            comparison.put("comparison", ABSENT);
+            comparison.put(COMPARISON, ABSENT);
             comparison.put("otherVersions", List.of());
             return comparison;
         }
@@ -388,7 +456,7 @@ final class ConfigArchive {
         Bundle target = installed.get(0);
         comparison.put("targetVersion", String.valueOf(target.getVersion()));
         comparison.put("targetActive", target.getState() == Bundle.ACTIVE);
-        comparison.put("comparison", compareVersions(archivedVersion, target.getVersion()));
+        comparison.put(COMPARISON, compareVersions(archivedVersion, target.getVersion()));
         Set<String> others = new TreeSet<>();
         for (Bundle other : installed.subList(1, installed.size())) {
             others.add(String.valueOf(other.getVersion()));
@@ -406,7 +474,10 @@ final class ConfigArchive {
             return archived.equals(String.valueOf(target)) ? SAME : DIFFERENT;
         }
         int order = target.compareTo(source);
-        return order == 0 ? SAME : order < 0 ? OLDER : NEWER;
+        if (order == 0) {
+            return SAME;
+        }
+        return order < 0 ? OLDER : NEWER;
     }
 
     private Map<String, Object> jahiaComparison(String archived) {
@@ -415,9 +486,9 @@ final class ConfigArchive {
         jahia.put("archiveVersion", archived);
         jahia.put("targetVersion", target);
         if (archived == null || target == null) {
-            jahia.put("comparison", UNKNOWN);
+            jahia.put(COMPARISON, UNKNOWN);
         } else {
-            jahia.put("comparison", compareJahiaVersions(archived, target));
+            jahia.put(COMPARISON, compareJahiaVersions(archived, target));
         }
         return jahia;
     }
@@ -426,7 +497,7 @@ final class ConfigArchive {
     static String compareJahiaVersions(String archived, String target) {
         int[] source = numbers(archived);
         int[] here = numbers(target);
-        if (source == null || here == null) {
+        if (source.length == 0 || here.length == 0) {
             return archived.equals(target) ? SAME : DIFFERENT;
         }
         for (int i = 0; i < Math.max(source.length, here.length); i++) {
@@ -439,21 +510,42 @@ final class ConfigArchive {
         return SAME;
     }
 
-    private static int[] numbers(String version) {
-        Matcher matcher = Pattern.compile("^(\\d+(?:\\.\\d+)*)").matcher(version.trim());
-        if (!matcher.find()) {
-            return null;
+    /**
+     * The numbers a version starts with, as {@code ^\d+(?:\.\d+)*} would match them (8.2.3.2 of
+     * 8.2.3.2-SNAPSHOT), or none when it does not start with one or a number overflows. Read
+     * without a regular expression: that repeated group recursed once per number and could
+     * overflow the stack on a long version.
+     */
+    static int[] numbers(String version) {
+        String text = version.trim();
+        List<String> parts = new ArrayList<>();
+        int position = 0;
+        boolean more = !text.isEmpty() && isAsciiDigit(text.charAt(0));
+        while (more) {
+            int start = position;
+            while (position < text.length() && isAsciiDigit(text.charAt(position))) {
+                position++;
+            }
+            parts.add(text.substring(start, position));
+            // A '.' continues the version only when a number follows it.
+            more = position + 1 < text.length() && text.charAt(position) == '.' && isAsciiDigit(text.charAt(position + 1));
+            if (more) {
+                position++;
+            }
         }
-        String[] parts = matcher.group(1).split("\\.");
-        int[] numbers = new int[parts.length];
-        for (int i = 0; i < parts.length; i++) {
+        int[] numbers = new int[parts.size()];
+        for (int i = 0; i < numbers.length; i++) {
             try {
-                numbers[i] = Integer.parseInt(parts[i]);
+                numbers[i] = Integer.parseInt(parts.get(i));
             } catch (NumberFormatException e) {
-                return null;
+                return new int[0];
             }
         }
         return numbers;
+    }
+
+    private static boolean isAsciiDigit(char c) {
+        return c >= '0' && c <= '9';
     }
 
     // ---------------------------------------------------------------- import
@@ -483,12 +575,14 @@ final class ConfigArchive {
                     // Fails closed: encryptBound throws rather than leave a secret in clear.
                     content = content.replace(secret.envelope, "ENC(" + CryptoEngine.encryptBound(secret.value, binding) + ")");
                 }
-                service.saveFile(file.name, Map.of("rawContent", content), isRootUser);
+                service.saveFile(file.name, Map.of(OsgiConfigService.KEY_RAW_CONTENT, content), isRootUser);
                 imported.add(file.name);
-                LOGGER.info("[AUDIT] Imported {} from an archive", logValue(file.name));
+                if (LOGGER.isInfoEnabled()) {
+                    LOGGER.info("[AUDIT] Imported {} from an archive", logValue(file.name));
+                }
             } catch (IOException | RuntimeException e) {
                 Map<String, String> failure = new LinkedHashMap<>();
-                failure.put("name", name);
+                failure.put(NAME, name);
                 failure.put("error", clientMessage(e));
                 failed.add(failure);
                 LOGGER.warn("[AUDIT] Import of {} from an archive failed: {}", logValue(name), logValue(e.getMessage()));
@@ -565,6 +659,35 @@ final class ConfigArchive {
 
     /** Opens and checks an archive: its shape is untrusted until here, whoever made it. */
     private static Payload open(String archive, char[] password) throws IOException {
+        byte[] json = ConfigArchiveCodec.open(decode(archive), password);
+
+        Map<?, ?> root;
+        try {
+            root = MAPPER.readValue(json, Map.class);
+        } catch (JsonProcessingException e) {
+            throw new ConfigArchiveCodec.ArchiveException(DAMAGED);
+        } catch (IOException e) {
+            throw new ConfigArchiveCodec.ArchiveException(DAMAGED, e);
+        }
+        if (!Integer.valueOf(FORMAT).equals(root.get("format"))) {
+            throw new ConfigArchiveCodec.ArchiveException("This archive was made by a newer version of the OSGi Configurations Manager");
+        }
+        Payload payload = new Payload();
+        payload.exportedAt = root.get(EXPORTED_AT) instanceof String ? (String) root.get(EXPORTED_AT) : null;
+        payload.jahiaVersion = root.get(JAHIA_VERSION) instanceof String ? (String) root.get(JAHIA_VERSION) : null;
+        List<?> files = root.get(FILES) instanceof List ? (List<?>) root.get(FILES) : List.of();
+        if (files.isEmpty() || files.size() > MAX_FILES) {
+            throw new ConfigArchiveCodec.ArchiveException(DAMAGED);
+        }
+        Set<String> seen = new HashSet<>();
+        for (Object item : files) {
+            payload.files.add(archivedFile(item, seen));
+        }
+        return payload;
+    }
+
+    /** The sealed bytes of an archive as the client sent it, in base64. */
+    private static byte[] decode(String archive) throws IOException {
         if (archive == null || archive.isBlank()) {
             throw new IOException("No archive was given");
         }
@@ -578,88 +701,75 @@ final class ConfigArchive {
         if (compact.length() > maxChars) {
             throw new IOException(tooLarge);
         }
-        byte[] bytes;
         try {
-            bytes = Base64.getDecoder().decode(compact);
+            return Base64.getDecoder().decode(compact);
         } catch (IllegalArgumentException e) {
             throw new ConfigArchiveCodec.ArchiveException("This file is not an archive of the OSGi Configurations Manager");
         }
-        byte[] json = ConfigArchiveCodec.open(bytes, password);
+    }
 
-        Map<?, ?> root;
-        try {
-            root = MAPPER.readValue(json, Map.class);
-        } catch (JsonProcessingException e) {
-            throw new ConfigArchiveCodec.ArchiveException("The archive is damaged");
-        } catch (IOException e) {
-            throw new ConfigArchiveCodec.ArchiveException("The archive is damaged", e);
+    /** One entry of the archive's file list; {@code seen} holds the files of the entries before it. */
+    private static ArchivedFile archivedFile(Object item, Set<String> seen) throws IOException {
+        if (!(item instanceof Map)) {
+            throw new ConfigArchiveCodec.ArchiveException(DAMAGED);
         }
-        if (!Integer.valueOf(FORMAT).equals(root.get("format"))) {
-            throw new ConfigArchiveCodec.ArchiveException("This archive was made by a newer version of the OSGi Configurations Manager");
+        Map<?, ?> map = (Map<?, ?>) item;
+        ArchivedFile file = new ArchivedFile();
+        if (!(map.get(NAME) instanceof String) || !(map.get(CONTENT) instanceof String)) {
+            throw new ConfigArchiveCodec.ArchiveException(DAMAGED);
         }
-        Payload payload = new Payload();
-        payload.exportedAt = root.get("exportedAt") instanceof String ? (String) root.get("exportedAt") : null;
-        payload.jahiaVersion = root.get("jahiaVersion") instanceof String ? (String) root.get("jahiaVersion") : null;
-        List<?> files = root.get("files") instanceof List ? (List<?>) root.get("files") : List.of();
-        if (files.isEmpty() || files.size() > MAX_FILES) {
-            throw new ConfigArchiveCodec.ArchiveException("The archive is damaged");
+        // The name as a save takes it: bound untrimmed, the secrets of "a.cfg " were encrypted
+        // for another configuration than the file a.cfg they were written to.
+        file.name = ((String) map.get(NAME)).trim();
+        file.content = (String) map.get(CONTENT);
+        // Two entries for one file: the preview showed both, and the last one written won.
+        if (!seen.add(fileKey(file.name))) {
+            throw new ConfigArchiveCodec.ArchiveException("The archive holds the same file more than once");
         }
-        Set<String> seen = new HashSet<>();
-        for (Object item : files) {
-            if (!(item instanceof Map)) {
-                throw new ConfigArchiveCodec.ArchiveException("The archive is damaged");
-            }
-            Map<?, ?> map = (Map<?, ?>) item;
-            ArchivedFile file = new ArchivedFile();
-            if (!(map.get("name") instanceof String) || !(map.get("content") instanceof String)) {
-                throw new ConfigArchiveCodec.ArchiveException("The archive is damaged");
-            }
-            // The name as a save takes it: bound untrimmed, the secrets of "a.cfg " were encrypted
-            // for another configuration than the file a.cfg they were written to.
-            file.name = ((String) map.get("name")).trim();
-            file.content = (String) map.get("content");
-            // Two entries for one file: the preview showed both, and the last one written won.
-            if (!seen.add(fileKey(file.name))) {
-                throw new ConfigArchiveCodec.ArchiveException("The archive holds the same file more than once");
-            }
-            if (file.content.getBytes(StandardCharsets.UTF_8).length > OsgiConfigService.MAX_RAW_CONTENT_BYTES) {
-                throw new ConfigArchiveCodec.ArchiveException("The archive holds a file larger than the maximum allowed size");
-            }
-            if (map.get("secrets") instanceof List) {
-                // Only an envelope that is in the file, and once: a listed value must not plant text
-                // elsewhere, and each entry costs a key derivation on import. The file is scanned
-                // once, not per entry, and a list of a million entries is a million set lookups.
-                Set<String> present = envelopesIn(file.content);
-                for (Object secret : (List<?>) map.get("secrets")) {
-                    if (secret instanceof Map) {
-                        Object envelope = ((Map<?, ?>) secret).get("envelope");
-                        Object value = ((Map<?, ?>) secret).get("value");
-                        if (envelope instanceof String && value instanceof String && present.remove(envelope)) {
-                            file.secrets.add(new Secret((String) envelope, (String) value));
-                        }
-                    }
+        if (file.content.getBytes(StandardCharsets.UTF_8).length > OsgiConfigService.MAX_RAW_CONTENT_BYTES) {
+            throw new ConfigArchiveCodec.ArchiveException("The archive holds a file larger than the maximum allowed size");
+        }
+        if (map.get(SECRETS) instanceof List) {
+            file.secrets.addAll(archivedSecrets(file.content, (List<?>) map.get(SECRETS)));
+        }
+        file.undecryptable = map.get(UNDECRYPTABLE) instanceof Integer ? (Integer) map.get(UNDECRYPTABLE) : 0;
+        if (map.get(BUNDLES) instanceof Map) {
+            Map<?, ?> bundles = (Map<?, ?>) map.get(BUNDLES);
+            file.bundles = new Bundles(bundleList(bundles.get("users")), bundleList(bundles.get("metatype")));
+        }
+        return file;
+    }
+
+    /**
+     * Only an envelope that is in the file, and once: a listed value must not plant text elsewhere,
+     * and each entry costs a key derivation on import. The file is scanned once, not per entry, and
+     * a list of a million entries is a million set lookups.
+     */
+    private static List<Secret> archivedSecrets(String content, List<?> listed) {
+        List<Secret> secrets = new ArrayList<>();
+        Set<String> present = envelopesIn(content);
+        for (Object secret : listed) {
+            if (secret instanceof Map) {
+                Object envelope = ((Map<?, ?>) secret).get("envelope");
+                Object value = ((Map<?, ?>) secret).get(VALUE);
+                if (envelope instanceof String && value instanceof String && present.remove(envelope)) {
+                    secrets.add(new Secret((String) envelope, (String) value));
                 }
             }
-            file.undecryptable = map.get("undecryptable") instanceof Integer ? (Integer) map.get("undecryptable") : 0;
-            if (map.get("bundles") instanceof Map) {
-                Map<?, ?> bundles = (Map<?, ?>) map.get("bundles");
-                file.bundles = new Bundles(bundleList(bundles.get("users")), bundleList(bundles.get("metatype")));
-            }
-            payload.files.add(file);
         }
-        return payload;
+        return secrets;
     }
 
     private static List<Map<String, Object>> bundleList(Object value) {
         List<Map<String, Object>> bundles = new ArrayList<>();
         if (value instanceof List) {
             for (Object item : (List<?>) value) {
-                if (item instanceof Map && ((Map<?, ?>) item).get("symbolicName") instanceof String
-                        && ((Map<?, ?>) item).get("version") instanceof String) {
+                if (item instanceof Map && ((Map<?, ?>) item).get(SYMBOLIC_NAME) instanceof String
+                        && ((Map<?, ?>) item).get(VERSION) instanceof String) {
                     Map<String, Object> bundle = new LinkedHashMap<>();
-                    bundle.put("symbolicName", ((Map<?, ?>) item).get("symbolicName"));
-                    bundle.put("name", ((Map<?, ?>) item).get("name") instanceof String ? ((Map<?, ?>) item).get("name") : null);
-                    bundle.put("version", ((Map<?, ?>) item).get("version"));
+                    bundle.put(SYMBOLIC_NAME, ((Map<?, ?>) item).get(SYMBOLIC_NAME));
+                    bundle.put(NAME, ((Map<?, ?>) item).get(NAME) instanceof String ? ((Map<?, ?>) item).get(NAME) : null);
+                    bundle.put(VERSION, ((Map<?, ?>) item).get(VERSION));
                     bundles.add(bundle);
                 }
             }
@@ -701,9 +811,10 @@ final class ConfigArchive {
         return SECRET_NAME.matcher(key).find();
     }
 
+    /** The type of each attribute the Metatype declares; empty without a Metatype. */
     private static Map<String, Integer> attributeTypes(ObjectClassDefinition definition) {
         if (definition == null) {
-            return null;
+            return Map.of();
         }
         AttributeDefinition[] attributes = definition.getAttributeDefinitions(ObjectClassDefinition.ALL);
         Map<String, Integer> types = new LinkedHashMap<>();
@@ -717,27 +828,36 @@ final class ConfigArchive {
 
     /** The file's top-level keys and their text values, in order: .cfg lines, or a YAML mapping. */
     static Map<String, String> valuesOf(String name, String content) {
-        Map<String, String> values = new LinkedHashMap<>();
         String lower = name.toLowerCase(Locale.ROOT);
         if (lower.endsWith(".yml") || lower.endsWith(".yml" + OsgiConfigService.DISABLED_SUFFIX)) {
-            Object parsed;
-            try {
-                parsed = ConfigFileCodec.parseYaml(content);
-            } catch (RuntimeException e) {
-                return values;
-            }
-            if (parsed instanceof Map) {
-                for (Map.Entry<?, ?> entry : ((Map<?, ?>) parsed).entrySet()) {
-                    Object value = entry.getValue();
-                    values.put(String.valueOf(entry.getKey()), value instanceof Map || value instanceof List ? "" : String.valueOf(value));
-                }
-            }
+            return yamlValues(content);
+        }
+        return cfgValues(content);
+    }
+
+    private static Map<String, String> yamlValues(String content) {
+        Map<String, String> values = new LinkedHashMap<>();
+        Object parsed;
+        try {
+            parsed = ConfigFileCodec.parseYaml(content);
+        } catch (RuntimeException e) {
             return values;
         }
+        if (parsed instanceof Map) {
+            for (Map.Entry<?, ?> entry : ((Map<?, ?>) parsed).entrySet()) {
+                Object value = entry.getValue();
+                values.put(String.valueOf(entry.getKey()), value instanceof Map || value instanceof List ? "" : String.valueOf(value));
+            }
+        }
+        return values;
+    }
+
+    private static Map<String, String> cfgValues(String content) {
+        Map<String, String> values = new LinkedHashMap<>();
         for (String line : content.split("\\R")) {
             Map<String, String> entry = ConfigFileCodec.parseCfgLine(line);
             if ("property".equals(entry.get("type"))) {
-                values.put(entry.get("key"), entry.get("value") == null ? "" : entry.get("value"));
+                values.put(entry.get("key"), entry.get(VALUE) == null ? "" : entry.get(VALUE));
             }
         }
         return values;

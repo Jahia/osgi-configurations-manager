@@ -28,7 +28,10 @@ jsErrorsLogger.setAllowedJsWarnings([
     // Jahia 8.2.2.x: its own admin UI bundles (app-shell, jahia-administration, jahia-dashboard,
     // jahia-ui-root, jcontent) each declare a GraphQL fragment named SiteInfo, and graphql-tag warns
     // on every page. The module declares no such fragment.
-    'fragment with name SiteInfo already exists'
+    'fragment with name SiteInfo already exists',
+    // Jahia 8.2.2.9 (jcontent 3.6.2): the same duplicate for AllowedChildNodeType, on every page.
+    // 8.2.3.2, which e2e.yml runs, no longer warns. The module declares no such fragment either.
+    'fragment with name AllowedChildNodeType already exists'
 ]);
 
 // eslint-disable-next-line @typescript-eslint/no-var-requires

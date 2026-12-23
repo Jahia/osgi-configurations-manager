@@ -162,7 +162,8 @@ declare global {
     }
 }
 
-const graphqlUrl = (window.contextJsParameters ? window.contextJsParameters.contextPath : '') + '/modules/graphql';
+// window, not globalThis: contextJsParameters is declared on Window (above, and by ui-extender).
+const graphqlUrl = (window.contextJsParameters ? window.contextJsParameters.contextPath : '') + '/modules/graphql'; // NOSONAR: see above
 
 type Variables = Record<string, unknown>;
 

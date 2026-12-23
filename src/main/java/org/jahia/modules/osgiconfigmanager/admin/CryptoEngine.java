@@ -68,8 +68,10 @@ public class CryptoEngine {
 
     // Operator-provided secret (from OSGi config). When null, a persisted per-instance random
     // secret is used. The hardcoded literal is NEVER used to derive a NEW encryption key.
-    private static volatile char[] configuredSecret;
-    private static volatile char[] resolvedSecret;
+    // Both are read and written only under the class lock (configureSecret, activeSecret), which
+    // publishes them, and an array is never modified once assigned.
+    private static char[] configuredSecret;
+    private static char[] resolvedSecret;
 
     private CryptoEngine() {
         // utility class
@@ -103,7 +105,7 @@ public class CryptoEngine {
                     return existing.toCharArray();
                 }
             }
-        } catch (IOException e) {
+        } catch (IOException e) { // NOSONAR java:S2139 the [AUDIT] line is the security audit trail, and the rethrow fails closed
             LOGGER.error("[AUDIT] Failed to read crypto secret file {}", secretFile, e);
             throw new IllegalStateException("Unable to read encryption secret", e);
         }
@@ -118,7 +120,7 @@ public class CryptoEngine {
             Files.move(tmp, secretFile, StandardCopyOption.REPLACE_EXISTING, StandardCopyOption.ATOMIC_MOVE);
             restrictPermissions(secretFile);
             LOGGER.info("[AUDIT] Generated a new per-instance crypto secret at {}", secretFile);
-        } catch (IOException e) {
+        } catch (IOException e) { // NOSONAR java:S2139 the [AUDIT] line is the security audit trail, and the rethrow fails closed
             LOGGER.error("[AUDIT] Could not persist crypto secret at {}", secretFile, e);
             throw new IllegalStateException("Unable to initialise encryption secret", e);
         }
@@ -189,7 +191,8 @@ public class CryptoEngine {
             cipher.updateAAD(binding.getBytes(StandardCharsets.UTF_8));
             byte[] cipherText = cipher.doFinal(string.getBytes(StandardCharsets.UTF_8));
             return V3_PREFIX + base64Encode(salt) + ":" + base64Encode(iv) + ":" + base64Encode(cipherText);
-        } catch (GeneralSecurityException e) {
+        } catch (GeneralSecurityException e) { // NOSONAR java:S2139 the [AUDIT] line is the security audit trail, and the rethrow fails closed
+            // Fails closed: never returns the input.
             LOGGER.error("[AUDIT] Encryption failed", e);
             throw new IllegalStateException("Encryption failed", e);
         }
@@ -238,10 +241,7 @@ public class CryptoEngine {
 
     /** Decrypts a v2 or legacy value, whatever the migration state: for the migration itself only. */
     static String decryptUnbound(String string) {
-        if (isBound(string)) {
-            throw new IllegalStateException("A v3 value needs the configuration it belongs to");
-        }
-        return decryptString(string);
+        return decryptV2OrLegacy(string);
     }
 
     /**
@@ -251,8 +251,8 @@ public class CryptoEngine {
      *
      * @deprecated use {@link #encryptBound(String, String)}
      */
-    @Deprecated
-    public static String encryptString(String string) {
+    @Deprecated(since = "1.2.0")
+    public static String encryptString(String string) { // NOSONAR java:S1133 public API kept for the modules that call it
         if (string == null) {
             throw new IllegalStateException("Cannot encrypt a null value");
         }
@@ -266,7 +266,7 @@ public class CryptoEngine {
             cipher.init(Cipher.ENCRYPT_MODE, key, new GCMParameterSpec(GCM_TAG_BITS, iv));
             byte[] cipherText = cipher.doFinal(string.getBytes(StandardCharsets.UTF_8));
             return V2_PREFIX + base64Encode(salt) + ":" + base64Encode(iv) + ":" + base64Encode(cipherText);
-        } catch (GeneralSecurityException e) {
+        } catch (GeneralSecurityException e) { // NOSONAR java:S2139 the [AUDIT] line is the security audit trail, and the rethrow fails closed
             // FAIL LOUDLY — never silently return plaintext
             LOGGER.error("[AUDIT] Encryption failed", e);
             throw new IllegalStateException("Encryption failed", e);
@@ -279,8 +279,12 @@ public class CryptoEngine {
      *
      * @deprecated consumers receive decrypted values through the ConfigurationPlugin
      */
-    @Deprecated
-    public static String decryptString(String string) {
+    @Deprecated(since = "1.2.0")
+    public static String decryptString(String string) { // NOSONAR java:S1133 public API kept for the modules that call it
+        return decryptV2OrLegacy(string);
+    }
+
+    private static String decryptV2OrLegacy(String string) {
         if (string == null) {
             throw new IllegalStateException("Cannot decrypt a null value");
         }
@@ -292,7 +296,7 @@ public class CryptoEngine {
                 return decryptV2(string);
             }
             return decryptLegacy(string);
-        } catch (GeneralSecurityException | IllegalArgumentException | java.security.ProviderException e) {
+        } catch (GeneralSecurityException | IllegalArgumentException | java.security.ProviderException e) { // NOSONAR java:S2139 the [AUDIT] line is the security audit trail, and the rethrow fails closed
             // FAIL LOUDLY — never silently return the (possibly plaintext/corrupt) input, and
             // handle the previously-uncaught IllegalArgumentException from malformed base64.
             LOGGER.error("[AUDIT] Decryption failed for a stored value", e);

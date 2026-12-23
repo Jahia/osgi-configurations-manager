@@ -25,13 +25,15 @@ interface DiffModalProps {
 /**
  * The parts of the diff, each with the text to show: the secret values masked (see secretMask).
  * The masked texts keep the length of every line, so the offsets of a part in the original and
- * the new content are also its offsets in their masked versions.
+ * the new content are also its offsets in their masked versions. Its key is where it starts in
+ * both contents, which no other part shares.
  */
 export const maskedDiffParts = (changes: Change[], maskedOriginal: string, maskedNew: string) => {
     let originalOffset = 0;
     let newOffset = 0;
     return changes.map(part => {
         const length = part.value.length;
+        const key = `${originalOffset}:${newOffset}`;
         let text: string;
         if (part.added) {
             text = maskedNew.slice(newOffset, newOffset + length);
@@ -44,7 +46,41 @@ export const maskedDiffParts = (changes: Change[], maskedOriginal: string, maske
             newOffset += length;
             originalOffset += length;
         }
-        return { part, text };
+        return { part, text, key };
+    });
+};
+
+type DiffKind = 'added' | 'removed' | 'same';
+
+const diffKind = (part: Change): DiffKind => {
+    if (part.added) {
+        return 'added';
+    }
+    return part.removed ? 'removed' : 'same';
+};
+
+// Added and removed lines differed only by colour (WCAG 1.4.1, 1.3.1): each line now starts with
+// a visible + or − and, for screen readers, a word.
+const DIFF_KINDS: Record<DiffKind, {
+    tag: 'ins' | 'del' | 'span';
+    backgroundColor: string;
+    color: string;
+    marker: string;
+    spokenKey: string | null;
+}> = {
+    added: { tag: 'ins', backgroundColor: '#e6ffec', color: '#1e7e34', marker: '+', spokenKey: 'modal.diff.added' },
+    removed: { tag: 'del', backgroundColor: '#ffebe9', color: '#cb2431', marker: '−', spokenKey: 'modal.diff.removed' },
+    same: { tag: 'span', backgroundColor: 'transparent', color: '#333', marker: ' ', spokenKey: null }
+};
+
+/** The lines of a part, each keyed by where it starts in the part. */
+const linesOf = (value: string) => {
+    let offset = 0;
+    // diffLines returns parts that end with newline usually
+    return value.replace(/\n$/, '').split('\n').map(line => {
+        const entry = { key: offset, line };
+        offset += line.length + 1;
+        return entry;
     });
 };
 
@@ -118,12 +154,12 @@ export const DiffModal: React.FC<DiffModalProps> = ({
                     secrets in the file it opened on "Show secrets", one Enter away from revealing
                     them (WCAG 2.4.3). Focusable and named, so the keyboard scrolls a long diff
                     (WCAG 2.1.1); the only scrolling box of the dialog. */}
-                <div
+                <div // NOSONAR: a named scroll region; a <section> would be the same region, but its default styles are Jahia's to change
                     data-cy="diff-modal-changes"
                     className="osgi-scroll-region"
                     role="region"
                     aria-label={t('modal.diff.changes')}
-                    tabIndex={0}
+                    tabIndex={0} // NOSONAR: a scrollable region must take the focus to scroll by keyboard (WCAG 2.1.1)
                     style={{
                         fontFamily: 'monospace',
                         whiteSpace: 'pre-wrap',
@@ -138,24 +174,20 @@ export const DiffModal: React.FC<DiffModalProps> = ({
                         lineHeight: '1.5'
                     }}
                 >
-                    {parts.map(({ part, text }, index: number) => {
+                    {parts.map(({ part, text, key }) => {
+                        const kind = diffKind(part);
+                        const { tag: Tag, backgroundColor, color, marker, spokenKey } = DIFF_KINDS[kind];
                         const style: React.CSSProperties = {
-                            backgroundColor: part.added ? '#e6ffec' : part.removed ? '#ffebe9' : 'transparent',
-                            color: part.added ? '#1e7e34' : part.removed ? '#cb2431' : '#333',
+                            backgroundColor,
+                            color,
                             display: 'block',
                             textDecoration: 'none'
                         };
-                        // diffLines returns parts that end with newline usually
-                        const lines = (secretsVisible ? part.value : text).replace(/\n$/, '').split('\n');
-                        // Added and removed lines differed only by colour (WCAG 1.4.1, 1.3.1): each
-                        // line now starts with a visible + or − and, for screen readers, a word.
-                        const marker = part.added ? '+' : part.removed ? '−' : ' ';
-                        const spoken = part.added ? t('modal.diff.added') : part.removed ? t('modal.diff.removed') : null;
-                        const Tag = part.added ? 'ins' : part.removed ? 'del' : 'span';
+                        const spoken = spokenKey ? t(spokenKey) : null;
                         return (
-                            <Tag key={index} data-diff={part.added ? 'added' : part.removed ? 'removed' : 'same'} style={style}>
-                                {lines.map((line, lineIndex) => (
-                                    <span key={lineIndex} style={{ display: 'block' }}>
+                            <Tag key={key} data-diff={kind} style={style}>
+                                {linesOf(secretsVisible ? part.value : text).map(({ key: lineKey, line }) => (
+                                    <span key={lineKey} style={{ display: 'block' }}>
                                         <span aria-hidden="true" style={{ display: 'inline-block', width: '2ch', userSelect: 'none' }}>{marker}</span>
                                         {spoken && <span style={VISUALLY_HIDDEN_STYLE}>{spoken} </span>}
                                         {line}

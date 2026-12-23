@@ -287,7 +287,7 @@ final class ConfigFileFilter {
         // SUPPORT-646: matching is case-insensitive, for both exact names and wildcards, so a
         // blacklist entry such as "Foo.cfg" or "org.apache.*" cannot be bypassed on a
         // case-preserving filesystem by varying the case of the request. #17's version of this
-        // class used a plain contains() and would have reopened that bypass;
+        // class compared with a case-sensitive set lookup, which would have reopened that bypass.
         // OsgiConfigServiceAllowlistTest S12 covers the exact-name half.
         if (exactMatches.stream().anyMatch(entry -> entry.equalsIgnoreCase(filename))) {
             return true;

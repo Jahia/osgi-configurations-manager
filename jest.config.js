@@ -15,6 +15,9 @@ module.exports = {
         '^monaco-yaml$': '<rootDir>/jest-mocks/monaco-yaml.js',
     },
     setupFilesAfterEnv: ['<rootDir>/jest.setup.js'],
+    // `yarn jest --coverage` writes coverage/lcov.info, which SonarQube reads (pom.xml).
+    collectCoverageFrom: ['src/javascript/**/*.{js,jsx,ts,tsx}', '!src/javascript/**/*.test.*', '!src/javascript/vendor/**'],
+    coverageReporters: ['lcov', 'text-summary'],
     testPathIgnorePatterns: ['/node_modules/', '/target/'],
     modulePathIgnorePatterns: ['<rootDir>/target/', '<rootDir>/src/main/resources/javascript/apps/'],
 };

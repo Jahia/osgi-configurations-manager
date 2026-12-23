@@ -60,13 +60,14 @@ class BoundEnvelopesTest {
 
     @Test
     @DisplayName("a v3 value decrypts in its configuration only, whatever the spelling of the file")
+    @SuppressWarnings("deprecation") // checks that the unbound API, kept for the modules that call it, refuses a bound value
     void boundToItsConfiguration() {
         String envelope = CryptoEngine.encryptBound("s3cret", EnvelopeBinding.ofFile("org.acme.secretstore.cfg"));
         assertTrue(envelope.startsWith("v3:"));
         assertEquals("s3cret", CryptoEngine.decryptBound(envelope, EnvelopeBinding.ofFile("org.acme.secretstore.yml")));
         assertEquals("s3cret", CryptoEngine.decryptBound(envelope, EnvelopeBinding.ofFile("ORG.ACME.SECRETSTORE.cfg.disabled")));
-        assertThrows(IllegalStateException.class,
-                () -> CryptoEngine.decryptBound(envelope, EnvelopeBinding.ofFile("org.acme.scratch.cfg")));
+        String otherConfiguration = EnvelopeBinding.ofFile("org.acme.scratch.cfg");
+        assertThrows(IllegalStateException.class, () -> CryptoEngine.decryptBound(envelope, otherConfiguration));
         assertThrows(IllegalStateException.class, () -> CryptoEngine.decryptString(envelope),
                 "the unbound API cannot open a bound value");
     }
@@ -153,7 +154,9 @@ class BoundEnvelopesTest {
         assertTrue(Files.exists(CryptoEngine.migrationMarkerPath()));
 
         // From now on an unbound value, planted after the migration, is refused.
-        assertThrows(IllegalStateException.class, () -> CryptoEngine.decryptBound(inner(v2), EnvelopeBinding.ofFile("org.acme.scratch.cfg")));
+        String planted = inner(v2);
+        String scratch = EnvelopeBinding.ofFile("org.acme.scratch.cfg");
+        assertThrows(IllegalStateException.class, () -> CryptoEngine.decryptBound(planted, scratch));
         CryptoEngine.resetUnboundState();
         assertFalse(CryptoEngine.unboundAccepted(), "the marker keeps the refusal across restarts");
         assertEquals(0, EnvelopeMigration.runOnce(etc, OsgiConfigService.SELF_CONFIG_PID).rebound, "runs once");

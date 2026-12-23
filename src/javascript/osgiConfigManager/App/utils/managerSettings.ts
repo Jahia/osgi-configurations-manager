@@ -22,7 +22,7 @@ export const expectedVisualFormattingFlag = (filename: string, content: string):
     }
 
     const separator = configFileKind(filename) === 'yml' ? ':' : '[=:]';
-    const line = new RegExp(`^\\s*${VISUAL_FORMATTING_KEY}\\s*${separator}\\s*(.*)$`);
+    const line = new RegExp(String.raw`^\s*${VISUAL_FORMATTING_KEY}\s*${separator}\s*(.*)$`);
     let value: string | null = null;
     content.split(/\r?\n/).forEach(text => {
         const match = line.exec(text);
@@ -35,5 +35,5 @@ export const expectedVisualFormattingFlag = (filename: string, content: string):
         return false;
     }
 
-    return (value as string).trim().replace(/^(["'])(.*)\1$/, '$2').trim().toLowerCase() === 'true';
+    return value.trim().replace(/^(["'])(.*)\1$/, '$2').trim().toLowerCase() === 'true';
 };

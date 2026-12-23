@@ -80,6 +80,7 @@ class CryptoEngineTest {
 
     @Test
     @DisplayName("S1 (inverted): a NEW value is NOT decryptable with the public hardcoded constants")
+    @SuppressWarnings("deprecation") // tests the unbound v2/legacy API, kept for the modules that call it
     void newValueNotRecoverableFromPublicConstants() throws Exception {
         // Arrange
         String secret = "s3cr3t-db-password";
@@ -107,6 +108,7 @@ class CryptoEngineTest {
 
     @Test
     @DisplayName("Backward-compat (MANDATORY): a value encrypted under the OLD scheme still decrypts")
+    @SuppressWarnings("deprecation") // tests the unbound v2/legacy API, kept for the modules that call it
     void legacyValueStillDecrypts() throws Exception {
         // Arrange: a value that already exists on disk, written by the OLD hardcoded-key code.
         String legacy = legacyEncrypt("legacy-db-password");
@@ -117,6 +119,7 @@ class CryptoEngineTest {
 
     @Test
     @DisplayName("S2 (inverted): a corrupted payload FAILS LOUDLY instead of returning plaintext")
+    @SuppressWarnings("deprecation") // tests the unbound v2/legacy API, kept for the modules that call it
     void corruptedPayloadThrows() {
         // A well-formed new envelope whose ciphertext fails the GCM auth tag must throw.
         String enc = CryptoEngine.encryptString("real-value");
@@ -131,6 +134,7 @@ class CryptoEngineTest {
 
     @Test
     @DisplayName("S2b (inverted): malformed base64 is handled as a controlled IllegalStateException")
+    @SuppressWarnings("deprecation") // tests the unbound v2/legacy API, kept for the modules that call it
     void malformedBase64IsHandled() {
         // Previously this escaped the catch as an uncaught IllegalArgumentException.
         assertThrows(IllegalStateException.class,
@@ -139,6 +143,7 @@ class CryptoEngineTest {
 
     @Test
     @DisplayName("S3 (invariant): round-trips; versioned envelope is stable; salt+IV are random")
+    @SuppressWarnings("deprecation") // tests the unbound v2/legacy API, kept for the modules that call it
     void roundTripAndEnvelopeInvariant() {
         String[] inputs = {"", "unicode-éà中文", "line1\nline2\nline3", "value with spaces"};
         for (String input : inputs) {
@@ -156,6 +161,7 @@ class CryptoEngineTest {
 
     @Test
     @DisplayName("Auto-generated per-instance secret round-trips and is persisted (no hardcoded fallback)")
+    @SuppressWarnings("deprecation") // tests the unbound v2/legacy API, kept for the modules that call it
     void persistedSecretRoundTrips(@TempDir Path etc) throws Exception {
         String previous = System.getProperty("karaf.etc");
         try {

@@ -1,4 +1,5 @@
 import React from 'react';
+import PropTypes from 'prop-types';
 import {Build, Chip, Edit, Module, Tooltip} from '@jahia/moonstone';
 import {useTranslation} from 'react-i18next';
 import {VISUALLY_HIDDEN_STYLE} from './AppChrome';
@@ -57,4 +58,11 @@ export const ConfigStateBadge = ({state, compact = false, showTooltip = true}) =
             {chip}
         </Tooltip>
     );
+};
+
+ConfigStateBadge.propTypes = {
+    // Any other value is drawn as USER.
+    state: PropTypes.oneOf(['MODULE', 'MODULE_DEFAULT', 'USER']),
+    compact: PropTypes.bool,
+    showTooltip: PropTypes.bool
 };

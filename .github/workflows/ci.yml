@@ -5,10 +5,9 @@ on:
   push:
     branches: [main]
 
-# Checkout, build, test and an artifact upload: the token never writes (code scanning:
-# actions/missing-workflow-permissions).
-permissions:
-  contents: read
+# No token permission by default; each job asks for what it needs (Sonar githubactions:S8264).
+# None of them writes (code scanning: actions/missing-workflow-permissions).
+permissions: {}
 
 concurrency:
   group: ci-${{ github.ref }}
@@ -18,6 +17,8 @@ jobs:
   build:
     name: Build & test
     runs-on: ubuntu-latest
+    permissions:
+      contents: read
     steps:
       - uses: actions/checkout@v7
 
@@ -40,11 +41,17 @@ jobs:
           node-version: '22.22.0'
           cache: yarn
 
+      # Without install scripts (Sonar githubactions:S6505): Jest needs none of the three the
+      # lockfile has. @parcel/watcher builds from source only when asked to, unrs-resolver only checks
+      # that its prebuilt binding is there (it comes as an optional dependency), and libxmljs2, which
+      # only validates the XML SBOM, is optional to @cyclonedx/webpack-plugin. The webpack build
+      # below runs its own `yarn install` through frontend-maven-plugin.
       - name: Install frontend dependencies
-        run: yarn install --frozen-lockfile
+        run: yarn install --frozen-lockfile --ignore-scripts
 
+      # With coverage: coverage/lcov.info goes to the SonarQube analysis below.
       - name: Jest
-        run: npx jest --ci
+        run: npx jest --ci --coverage
 
       # verify (not test) so the OSGi bundle packaging is exercised too.
       # This also runs the webpack build via frontend-maven-plugin.
@@ -61,6 +68,16 @@ jobs:
             **/target/classes/javascript/**/bom/*
           retention-days: 2
 
+      # What the sonar-analysis job reads: the compiled classes, JaCoCo and Jest coverage.
+      - name: Archive build artifacts
+        uses: actions/upload-artifact@v7
+        with:
+          name: build-artifacts
+          path: |
+            target/
+            coverage/
+          retention-days: 1
+
       - name: Upload test reports
         if: always()
         uses: actions/upload-artifact@v7
@@ -71,11 +88,40 @@ jobs:
             target/site/jacoco/
           if-no-files-found: ignore
 
+  # SonarQube on sonarqube.jahia.com, Java and JavaScript (sonar.sources in pom.xml, repeated here
+  # because the action passes its own). Secrets are not given to Dependabot or to forks, so their
+  # pull requests skip it.
+  sonar-analysis:
+    name: Sonar Analysis
+    needs: build
+    if: github.event_name == 'push' || (github.event.pull_request.head.repo.full_name == github.repository && github.actor != 'dependabot[bot]')
+    runs-on: ubuntu-latest
+    permissions:
+      contents: read
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          # Sonar's blame needs the history.
+          fetch-depth: 0
+      - uses: jahia/jahia-modules-action/sonar-analysis@v2
+        with:
+          primary_release_branch: main
+          github_pr_id: ${{ github.event.number }}
+          sonar_url: ${{ secrets.SONAR_URL }}
+          sonar_token: ${{ secrets.SONAR_TOKEN }}
+          java_version: '17'
+          mvn_settings_filepath: '.github/maven.settings.xml'
+          sonar_sources: 'pom.xml,src/main/java,src/javascript,.github/workflows'
+          sonar_tests: 'src/test/java,src/javascript'
+          sonar_exclusions: '**/node_modules/**,**/target/**,**/coverage/**,**/*.test.js,**/*.test.jsx,**/*.test.ts,**/*.test.tsx,src/javascript/vendor/**'
+
   sbom:
     name: SBOM processing
     needs: build
     if: github.event_name == 'push' && github.ref == 'refs/heads/main'
     runs-on: ubuntu-latest
+    permissions:
+      contents: read
     container:
       image: cyclonedx/cyclonedx-cli:0.24.2
     steps:

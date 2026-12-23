@@ -1,4 +1,5 @@
 import React from 'react';
+import PropTypes from 'prop-types';
 import {Button, Close, Modal, ModalBody, ModalFooter, ModalHeader} from '@jahia/moonstone';
 import {useTranslation} from 'react-i18next';
 
@@ -13,11 +14,11 @@ import {useTranslation} from 'react-i18next';
 // Floating UI hides from screen readers, become inert too, so they cannot take the focus behind
 // the dialog. Floating UI keeps only [aria-live] audible, so a page alert needs aria-live too.
 const LIVE_REGION_SELECTOR = '[role="status"], [role="alert"], [aria-live]';
-const SKIPPED_TAGS = ['SCRIPT', 'STYLE', 'LINK', 'TEMPLATE'];
+const SKIPPED_TAGS = new Set(['SCRIPT', 'STYLE', 'LINK', 'TEMPLATE']);
 // Floating UI's own focus guards wrap Tab inside the dialog: inert, they would stop doing it.
 const FOCUS_GUARD_ATTRIBUTE = 'data-floating-ui-focus-guard';
 
-const keepsOutOfInert = element => SKIPPED_TAGS.includes(element.tagName)
+const keepsOutOfInert = element => SKIPPED_TAGS.has(element.tagName)
     || element.hasAttribute(FOCUS_GUARD_ATTRIBUTE)
     || element.hasAttribute('inert');
 
@@ -94,7 +95,7 @@ export const useReturnFocus = isOpen => {
         if (!opener || skip) {
             return;
         }
-        window.requestAnimationFrame(() => {
+        globalThis.requestAnimationFrame(() => {
             const active = document.activeElement;
             const focusIsLost = !active || active === document.body;
             const target = resolveTarget?.();
@@ -131,8 +132,8 @@ export const useSettledText = (text, isActive) => {
             setSettled('');
             return undefined;
         }
-        const timer = window.setTimeout(() => setSettled(text), COUNT_DELAY_MS);
-        return () => window.clearTimeout(timer);
+        const timer = globalThis.setTimeout(() => setSettled(text), COUNT_DELAY_MS);
+        return () => globalThis.clearTimeout(timer);
     }, [text, isActive]);
     return settled;
 };
@@ -237,4 +238,20 @@ export const ModuleModal = ({
             </>
         </Modal>
     );
+};
+
+ModuleModal.propTypes = {
+    dataCy: PropTypes.string,
+    closeDataCy: PropTypes.string,
+    title: PropTypes.node.isRequired,
+    titleId: PropTypes.string.isRequired,
+    description: PropTypes.node,
+    descriptionId: PropTypes.string,
+    describedBy: PropTypes.string,
+    role: PropTypes.oneOf(['dialog', 'alertdialog']),
+    width: PropTypes.number,
+    isOpen: PropTypes.bool,
+    onClose: PropTypes.func.isRequired,
+    footer: PropTypes.node,
+    children: PropTypes.node
 };

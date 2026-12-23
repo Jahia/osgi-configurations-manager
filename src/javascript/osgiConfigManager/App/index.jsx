@@ -36,18 +36,41 @@ const LOAD_ANNOUNCE_DELAY_MS = 1000;
 // What the editor pane's status region says: a save at once, as it follows an explicit action, a
 // load only once it lasts. Saving wins, and lasts through the reload that follows the save, so that
 // the save's own notification is the only new message when it ends.
+const loadLabelOf = (t, {loadingFile, loadingFiles}) => {
+    if (loadingFile) {
+        return t('app.loadingFile');
+    }
+    return loadingFiles ? t('app.loadingFiles') : '';
+};
+
 const usePaneStatus = (t, {isSaving, loadingFile, loadingFiles}) => {
-    const loadLabel = loadingFile ? t('app.loadingFile') : (loadingFiles ? t('app.loadingFiles') : '');
+    const loadLabel = loadLabelOf(t, {loadingFile, loadingFiles});
     const [announcedLoad, setAnnouncedLoad] = React.useState('');
     React.useEffect(() => {
         if (!loadLabel) {
             setAnnouncedLoad('');
             return undefined;
         }
-        const timer = window.setTimeout(() => setAnnouncedLoad(loadLabel), LOAD_ANNOUNCE_DELAY_MS);
-        return () => window.clearTimeout(timer);
+        const timer = globalThis.setTimeout(() => setAnnouncedLoad(loadLabel), LOAD_ANNOUNCE_DELAY_MS);
+        return () => globalThis.clearTimeout(timer);
     }, [loadLabel]);
     return isSaving ? t('app.saving') : announcedLoad;
+};
+
+/**
+ * The editor of the open file: Monaco for a .yml file and for a .cfg file in raw mode, the visual
+ * editor for a .cfg file otherwise, nothing for any other file.
+ */
+const renderFileEditor = (kind, isRawMode, {rawEditor, cfgEditor}) => {
+    if (kind === 'yml') {
+        return <MonacoEditor {...rawEditor} />;
+    }
+    if (kind !== 'cfg') {
+        return null;
+    }
+    return isRawMode
+        ? <MonacoEditor {...rawEditor} language="properties" />
+        : <CfgEditor {...cfgEditor} />;
 };
 
 const AppContent = () => {
@@ -66,10 +89,6 @@ const AppContent = () => {
         showKeyProblems,
         keyProblemsFocusRequest,
         error,
-        isCreatingFile,
-        setIsCreatingFile,
-        newFileName,
-        setNewFileName,
         handleSave,
         handleToggleFile,
         handleDeleteFile,
@@ -144,7 +163,7 @@ const AppContent = () => {
         element.download = file.name;
         document.body.appendChild(element);
         element.click();
-        document.body.removeChild(element);
+        element.remove();
         URL.revokeObjectURL(downloadUrl);
     }, [rawContent]);
 
@@ -288,13 +307,8 @@ const AppContent = () => {
                             {/* Outside both branches below, so that it exists before its first text: a
                                 region mounted together with its text is not announced (WCAG 4.1.3). No
                                 aria-busy around it, which makes screen readers hold back live updates. */}
-                            <div data-cy="editor-pane-status" role="status" style={VISUALLY_HIDDEN_STYLE}>{paneStatus}</div>
-                            {!selectedFile ? (
-                                <div style={EMPTY_STATE_STYLE}>
-                                    <Typography id={editorTitleId} component="h2" variant="heading" style={{margin: 0}}>{t('app.selectConfig')}</Typography>
-                                    {loadingFiles && <InlineLoader label={t('app.loadingFiles')} />}
-                                </div>
-                            ) : (
+                            <div data-cy="editor-pane-status" role="status" style={VISUALLY_HIDDEN_STYLE} /* NOSONAR: not an <output>, which ModuleModal's [role="status"] selector would not keep out of inert */>{paneStatus}</div>
+                            {selectedFile ? (
                                 <>
                                     <SelectedFileHeader
                                         selectedFile={selectedFile}
@@ -317,7 +331,7 @@ const AppContent = () => {
                                         {!loadingFile && error && <StatusBanner tone="error" message={error} />}
                                     </div>
 
-                                    <div data-cy="file-status-region" role="status">
+                                    <div data-cy="file-status-region" role="status" /* NOSONAR: not an <output>, as above; it holds a block banner */>
                                         {!loadingFile && !error && selectedConfigState === 'MODULE' && (
                                             <StatusBanner
                                                 tone="warning"
@@ -357,52 +371,41 @@ const AppContent = () => {
                                             <div style={{ display: 'flex', height: '100%', alignItems: 'center', justifyContent: 'center' }}>
                                                 <InlineLoader label={t('app.loadingFile')} />
                                             </div>
-                                        ) : (
-                                            <>
-                                                {selectedKind === 'yml' ? (
-                                                    <MonacoEditor
-                                                        value={rawContent}
-                                                        onChange={handleRawUpdate}
-                                                        onValidate={handleEditorValidate}
-                                                        metatypeDefinition={metatypeInfo}
-                                                        filename={selectedFile.name}
-                                                    />
-                                                ) : selectedKind === 'cfg' ? (
-                                                    isRawMode ? (
-                                                        <MonacoEditor
-                                                            value={rawContent}
-                                                            onChange={handleRawUpdate}
-                                                            onValidate={handleEditorValidate}
-                                                            language="properties"
-                                                            metatypeDefinition={metatypeInfo}
-                                                            filename={selectedFile.name}
-                                                        />
-                                                    ) : (
-                                                        <CfgEditor
-                                                            entries={properties} // In .cfg mode, properties is an array
-                                                            handlePropUpdate={handlePropUpdate}
-                                                            handleDeleteProperty={handleDeleteProperty}
-                                                            handleAddCfgEntry={handleAddCfgEntry}
-                                                            handleReorder={handleReorder}
-                                                            setModalConfig={setModalConfig}
-                                                            handleToggleEncryption={handleToggleEncryption}
-                                                            visualFormattingControlsEnabled={visualFormattingControlsEnabled}
-                                                            showComments={showComments}
-                                                            handleToggleComments={handleToggleComments}
-                                                            setShowComments={setShowComments}
-                                                            showEmptyLines={showEmptyLines}
-                                                            handleToggleEmptyLines={handleToggleEmptyLines}
-                                                            setShowEmptyLines={setShowEmptyLines}
-                                                            metatypeDefinition={metatypeInfo}
-                                                            showKeyProblems={showKeyProblems}
-                                                            keyProblemsFocusRequest={keyProblemsFocusRequest}
-                                                        />
-                                                    )
-                                                ) : null}
-                                            </>
-                                        )}
+                                        ) : renderFileEditor(selectedKind, isRawMode, {
+                                            rawEditor: {
+                                                value: rawContent,
+                                                onChange: handleRawUpdate,
+                                                onValidate: handleEditorValidate,
+                                                metatypeDefinition: metatypeInfo,
+                                                filename: selectedFile.name
+                                            },
+                                            cfgEditor: {
+                                                entries: properties, // In .cfg mode, properties is an array
+                                                handlePropUpdate,
+                                                handleDeleteProperty,
+                                                handleAddCfgEntry,
+                                                handleReorder,
+                                                setModalConfig,
+                                                handleToggleEncryption,
+                                                visualFormattingControlsEnabled,
+                                                showComments,
+                                                handleToggleComments,
+                                                setShowComments,
+                                                showEmptyLines,
+                                                handleToggleEmptyLines,
+                                                setShowEmptyLines,
+                                                metatypeDefinition: metatypeInfo,
+                                                showKeyProblems,
+                                                keyProblemsFocusRequest
+                                            }
+                                        })}
                                     </div>
                                 </>
+                            ) : (
+                                <div style={EMPTY_STATE_STYLE}>
+                                    <Typography id={editorTitleId} component="h2" variant="heading" style={{margin: 0}}>{t('app.selectConfig')}</Typography>
+                                    {loadingFiles && <InlineLoader label={t('app.loadingFiles')} />}
+                                </div>
                             )}
                         </Paper>
                     </div>
