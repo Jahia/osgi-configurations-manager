@@ -288,11 +288,15 @@ export const OverflowPreviewText = ({
                 hidePreview();
             }
         };
+        // A move of the focus too: a dialog opened from the keyboard while the pointer rested here
+        // had the preview drawn over it (issue #223).
         window.addEventListener('scroll', hidePreview, true);
         document.addEventListener('keydown', onKeyDown, true);
+        document.addEventListener('focusin', hidePreview);
         return () => {
             window.removeEventListener('scroll', hidePreview, true);
             document.removeEventListener('keydown', onKeyDown, true);
+            document.removeEventListener('focusin', hidePreview);
         };
     }, [hidePreview, previewPosition]);
 

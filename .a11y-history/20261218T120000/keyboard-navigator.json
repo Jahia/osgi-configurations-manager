@@ -1,0 +1,131 @@
+{
+  "skill": "keyboard-navigator",
+  "scope": [
+    "src/javascript/osgiConfigManager/App/components/DiffModal.tsx",
+    "src/javascript/osgiConfigManager/App/components/CfgMetatypePropertyDialog.jsx",
+    "src/javascript/osgiConfigManager/App/components/Dialogs.jsx",
+    "src/javascript/osgiConfigManager/App/components/ArchiveDialogs.jsx",
+    "src/javascript/osgiConfigManager/App/hooks/useDialogA11y.ts",
+    "src/javascript/osgiConfigManager/App/index.jsx (DiffModal caller)",
+    "src/javascript/osgiConfigManager/App/hooks/useOsgiConfigs.ts (handleSave opens DiffModal)",
+    "src/javascript/osgiConfigManager/App/components/CfgEditor.jsx (picker caller, Add property opener, focusEntryValue)",
+    "src/javascript/osgiConfigManager/App/components/SelectedFileHeader.jsx (Save opener)",
+    "src/javascript/osgiConfigManager/App/components/MonacoEditor.jsx (shortcut search)",
+    "node_modules/@jahia/moonstone/dist/index.js 2.21.1 (Modal, FloatingFocusManager, useDismiss, markOthers)"
+  ],
+  "findings": [
+    {
+      "rule": "KBD-INITFOCUS-DIFF",
+      "wcag": "2.4.3 A",
+      "severity": "serious",
+      "location": "src/javascript/osgiConfigManager/App/components/DiffModal.tsx:179",
+      "summary": "Moonstone ignores data-autofocus, so after migration the Review Changes dialog opens on its first tabbable: the Show secrets toggle (line 148) when the file has secrets, otherwise the Close X.",
+      "fix": "Focus the changes region yourself, before Moonstone's focus manager runs (it leaves focus alone if already inside). Use a stable ref callback (useCallback) or a tiny child with useLayoutEffect([]) calling focus({preventScroll:true}). Not autoFocus: React only autofocuses button/input/select/textarea. Not an inline arrow ref: it re-runs on every render and would pull focus back from the toggle when clicked.",
+      "evidence": "Moonstone Modal = FloatingFocusManager with initialFocus 0 (first tabbable via tabbable order); DOM order: [Show secrets] -> Close -> region(tabIndex 0, data-autofocus) -> Cancel -> Save. Modal does not forward initialFocus/returnFocus props.",
+      "component": "DiffModal"
+    },
+    {
+      "rule": "KBD-INITFOCUS-PICKER",
+      "wcag": "2.4.3 A",
+      "severity": "moderate",
+      "location": "src/javascript/osgiConfigManager/App/components/CfgMetatypePropertyDialog.jsx:134",
+      "summary": "After migration the Metatype picker would open on the header Close X (line 120), the first tabbable, instead of the search field.",
+      "fix": "Replace data-autofocus with autoFocus on the Moonstone Input, as Dialogs.jsx:477 does. React focuses it during commit, before FloatingFocusManager's layout effect, which then sees focus inside and does not move it. Pair with KBD-RETURNFOCUS: autoFocus breaks Moonstone's own return focus.",
+      "evidence": "<Input data-cy=\"cfg-metatype-property-search\" data-autofocus .../> follows <Button data-cy=\"cfg-metatype-property-close\" .../> in DOM order",
+      "component": "CfgMetatypePropertyDialog"
+    },
+    {
+      "rule": "KBD-RETURNFOCUS-DIFF",
+      "wcag": "2.4.3 A",
+      "severity": "serious",
+      "location": "src/javascript/osgiConfigManager/App/components/DiffModal.tsx:70",
+      "summary": "Once the region is focused explicitly, Moonstone's return focus targets the region instead of the opener; the region is gone after close, so focus drops to <body> instead of the header Save button.",
+      "fix": "Capture the opener during render and restore it on close on the next frame, only if focus is on <body>. This is useReturnFocus in ArchiveDialogs.jsx:43-61 (same logic inline in Dialogs.jsx:173-202). Move it to hooks/ and use it in all four dialogs; it replaces useDialogA11y.ts:135-141.",
+      "evidence": "FloatingFocusManager pushes document.activeElement onto its return stack in a layout effect that runs after children commit; on unmount it focuses ql() (last connected entry), i.e. the in-dialog element, then removed. Dialogs.jsx:170 documents the resulting <body> focus.",
+      "component": "DiffModal"
+    },
+    {
+      "rule": "KBD-RETURNFOCUS-PICKER",
+      "wcag": "2.4.3 A",
+      "severity": "serious",
+      "location": "src/javascript/osgiConfigManager/App/components/CfgMetatypePropertyDialog.jsx:42",
+      "summary": "With autoFocus on the search field, closing the picker with Escape, Cancel, X or a backdrop click would leave focus on <body> instead of the Add property button (CfgEditor.jsx:179-187).",
+      "fix": "Use the shared useReturnFocus(open) (opener captured during render, restored with requestAnimationFrame only when activeElement is <body>). The isConnected check keeps it safe when the editor re-renders.",
+      "evidence": "Opener: EditorToolbarButton dataCy=\"cfg-add-property\" -> handleAdd('property') -> setIsMetatypeDialogOpen(true) (CfgEditor.jsx:594).",
+      "component": "CfgMetatypePropertyDialog"
+    },
+    {
+      "rule": "KBD-ENTER-REACTIVATES-OPENER",
+      "wcag": "2.4.3 A",
+      "severity": "moderate",
+      "confidence": "medium",
+      "location": "src/javascript/osgiConfigManager/App/components/CfgMetatypePropertyDialog.jsx:140",
+      "summary": "Enter in the search field closes the picker inside the keydown; if focus returns to the opener within that event, the same Enter can activate Add property and reopen the picker.",
+      "fix": "Call event.preventDefault() in the Enter branch of onKeyDown (it suppresses the keypress activation). Restore focus on the next frame (useReturnFocus), never synchronously or in a microtask, which is what Moonstone's built-in returnFocus does.",
+      "evidence": "Dialogs.jsx:189-191 and ArchiveDialogs.jsx:40-41 document this exact re-open for Enter in a field; Moonstone restores focus via queueMicrotask in a layout-effect cleanup.",
+      "component": "CfgMetatypePropertyDialog"
+    },
+    {
+      "rule": "KBD-BACKGROUND-NOT-INERT",
+      "wcag": "2.4.3 A",
+      "severity": "moderate",
+      "confidence": "medium",
+      "location": "src/javascript/osgiConfigManager/App/hooks/useDialogA11y.ts:82",
+      "summary": "Moonstone's focus manager only sets aria-hidden outside the dialog (outsideElementsInert false), so dropping useDialogA11y removes the inert that kept the page behind out of keyboard reach.",
+      "fix": "Keep makeOutsideInert (with its LIVE_REGION_SELECTOR exclusions) as a small hook on the Moonstone dialog element; Modal forwards its ref to that element. Apply on open and undo on close. Use it in DiffModal and the picker, and ideally in Dialogs.jsx and ArchiveDialogs.jsx, which have this gap today.",
+      "evidence": "Moonstone Zl: guards=true -> E=false -> markOthers(..., ariaHidden=true, inert=false). Guards only wrap Tab inside the portal; Tab from the address bar / F6 lands on the first tabbable in <body>, behind the overlay.",
+      "component": "Moonstone Modal migration"
+    },
+    {
+      "rule": "KBD-FOCUS-OBSCURED-ZOOM",
+      "wcag": "2.4.11 AA",
+      "severity": "moderate",
+      "confidence": "medium",
+      "location": "src/javascript/osgiConfigManager/App/components/DiffModal.tsx:110",
+      "summary": "Moonstone caps .moonstone-modal at max-height 80vh with a flex:1 overflow:auto body. At 400% zoom, header and footer can squeeze the body to near zero, hiding the focused diff region or picker controls.",
+      "fix": "Keep the behaviour the current dialogs have: an overlay that scrolls (DiffModal.tsx:110-111) or a Paper with overflow:auto (CfgMetatypePropertyDialog.jsx:103-104). Override with a className, e.g. max-height:none on the modal, or give ModalBody a min-height. Verify at 320x256 CSS px that Tab to the region, list, Custom button and Save keeps each one visible.",
+      "evidence": "legacy-global-bundle.css: .moonstone-modal{max-height:80vh}; .moonstone-modalBody{flex:1;overflow:hidden auto}; the picker header also carries a description paragraph.",
+      "component": "Moonstone Modal migration"
+    },
+    {
+      "rule": "KBD-PICKER-ARROWS",
+      "wcag": "n/a",
+      "severity": "minor",
+      "location": "src/javascript/osgiConfigManager/App/components/CfgMetatypePropertyDialog.jsx:164",
+      "summary": "The property list has no arrow-key navigation; with many Metatype properties, reaching Custom property or Cancel means tabbing through every option.",
+      "fix": "Optional, not required by 2.1.1: keep the <ul> of <button>s and add keydown handling: ArrowDown in the search field focuses the first option; ArrowUp/ArrowDown/Home/End move between option buttons; ArrowUp on the first returns to the search field. Moonstone's trap only handles Tab, so there is no conflict. Do not switch to listbox/aria-activedescendant unless the whole combobox pattern is built.",
+      "evidence": "filteredProperties.map -> <li><button type=\"button\">…</button></li>, no onKeyDown on list or options",
+      "component": "CfgMetatypePropertyDialog"
+    },
+    {
+      "rule": "KBD-SELECT-FOCUS-HOP",
+      "wcag": "n/a",
+      "severity": "minor",
+      "location": "src/javascript/osgiConfigManager/CfgEditor.jsx:487",
+      "summary": "After a property is chosen, focus returns to the Add property button (its tooltip shows) and 100 ms later moves to the new row's value field; screen readers announce both.",
+      "fix": "As Dialogs.jsx does with confirmedReturnFocusRef, skip the opener restore when the dialog closes on a selection: let focusEntryValue be the only target. At minimum, keep return focus earlier than the 100 ms timer (rAF is) so it never overrides the row focus.",
+      "evidence": "onSelectMetatypeProperty -> insertOrFocusProperty -> focusEntryValue: setTimeout(() => el.focus(), 100); then onClose()",
+      "component": "CfgMetatypePropertyDialog"
+    }
+  ],
+  "passed": [
+    "Tab/Shift+Tab containment inside the Moonstone Modal: FloatingFocusManager focus guards wrap last->first and first->last (equivalent to useDialogA11y's Tab handler).",
+    "Escape closes: useDismiss escapeKey listens on document (bubble) and ignores IME composition; nothing in either dialog stops Escape. CfgEditor.jsx:407's document Escape listener for the secret overlay still fires too (harmless).",
+    "Backdrop click closes (useDismiss outsidePress on mousedown), matching the current onClick on the overlay.",
+    "No positive tabindex in any of the four dialogs.",
+    "Every control is a native button or input (Moonstone Button/Input, <button> options), reachable by Tab and operable by Enter/Space.",
+    "DiffModal changes region is tabIndex 0 + role=region + aria-label, so a long diff scrolls by keyboard (2.1.1).",
+    "Header Save/Cancel openers use aria-disabled, never disabled (SelectedFileHeader.jsx:104-107), so a restored focus is not lost while saving.",
+    "Toasts drawn above a Moonstone overlay (z-index 10000 vs auto) move to a corner that avoids the focused element (useToast visibleFocusTarget, focusin/keyup/scroll/resize), so they do not obscure focus (2.4.11); their live regions carry explicit aria-live and stay exposed under Floating UI's aria-hidden.",
+    "Dialogs.jsx and ArchiveDialogs.jsx already restore focus to the opener on the next frame and put the Close X last in the DOM, so initialFocus 0 does not land on it."
+  ],
+  "notes": [
+    "No keyboard shortcut opens DiffModal: a search of MonacoEditor.jsx, CfgEditor.jsx and index.jsx found no Ctrl/Cmd+S binding, addCommand or addAction. It only opens from the header Save button (index.jsx:309 -> useOsgiConfigs.handleSave). Any shortcut added later would make Monaco's hidden textarea the opener: restoring with editor.focus() is safer than focusing the textarea node.",
+    "The visual editor (CfgEditor) opens the picker only from the Add property toolbar button. Without Metatype properties it opens the ModalDialog prompt instead, which already runs on Moonstone.",
+    "Moonstone 2.21.1 Modal spreads extra props onto the dialog div but passes none to FloatingFocusManager: initialFocus, returnFocus and outsideElementsInert cannot be configured, so the workarounds above are needed.",
+    "Moonstone's useRole names the dialog by itself (aria-labelledby = own id): pass aria-labelledby={titleId} (and aria-describedby for the picker), as Dialogs.jsx does. This is outside keyboard scope but needed for parity.",
+    "DiffModal.test.tsx:48-62 and the picker tests assert inert on the outside and a synchronous focus return: they will need rewriting (aria-hidden plus rAF-deferred return) or will fail.",
+    "ci.yml never runs Cypress. 16-cfg-property-ops, 17-diff-cancel, 19-, 21- and 22-*.cy.ts drive these dialogs; run them locally (per project memory), not on the GitHub e2e workflow.",
+    "Not verified at runtime: event ordering for the Enter re-open, and the 400% zoom layout of the Moonstone modal. Both were derived from the Moonstone dist source and React commit order."
+  ]
+}

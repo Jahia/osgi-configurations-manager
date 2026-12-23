@@ -210,8 +210,11 @@
                 "customDescription": "Verwenden Sie dasselbe Feld, um eine nicht im Metatype deklarierte Eigenschaft hinzuzufügen.",
                 "customAction": "Benutzerdefinierte Eigenschaft \"{{name}}\" hinzufügen",
                 "customAlreadyExists": "Diese Eigenschaft existiert bereits in der aktuellen Datei.",
-                "knownProperty": "Dieser Name entspricht einer bekannten Metatype-Eigenschaft. Die Auswahl aus der Liste übernimmt auch den Standardwert.",
-                "count": "{{count}} passende Eigenschaft(en)"
+                "knownProperty": "Dieser Name entspricht der Metatype-Eigenschaft \"{{id}}\". Beim Hinzufügen wird auch ihr Standardwert übernommen.",
+                "count": "{{count}} passende Eigenschaft(en)",
+                "searchLabel": "Eigenschaftsname",
+                "metatypeAction": "Metatype-Eigenschaft \"{{name}}\" hinzufügen",
+                "countOne": "{{count}} passende Eigenschaft"
             },
             "type": "Typ",
             "optional": "Optional",

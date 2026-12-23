@@ -66,6 +66,21 @@ describe('ModalDialog create with awaitConfirm', () => {
         onConfirm
     });
 
+    // Enter in the field left the focus on it: the error was shown, never said.
+    it('says a refused file name in a live region mounted before it', async () => {
+        const onConfirm = jest.fn().mockResolvedValue({ok: false, field: 'filename', message: 'modal.error.invalidExtension'});
+        render(<ModalDialog config={createConfig(onConfirm)} onClose={jest.fn()}/>);
+
+        const input = screen.getByRole('textbox', {name: 'modal.create.manualLabel modal.create.required'});
+        fireEvent.change(input, {target: {value: 'org.example.txt'}});
+        const alertsBefore = screen.getAllByRole('alert');
+        fireEvent.keyDown(input, {key: 'Enter'});
+
+        const error = await screen.findByText('modal.error.invalidExtension');
+        // The region was there, empty, before the error: a screen reader says what is added to it.
+        expect(alertsBefore).toContain(error.parentElement);
+    });
+
     it('stays open with the typed name and shows the error on the field', async () => {
         const onClose = jest.fn();
         const onConfirm = jest.fn().mockResolvedValue({ok: false, field: 'filename', message: 'modal.error.invalidExtension'});
@@ -167,6 +182,32 @@ describe('ModalDialog batch 4 (dialogs)', () => {
     it('is an alertdialog when it confirms a destructive action', () => {
         render(<ModalDialog config={{type: 'confirm', severity: 'warning', title: 't', message: 'm', onConfirm: jest.fn()}} onClose={jest.fn()}/>);
         expect(screen.getByRole('alertdialog')).toBeTruthy();
+    });
+
+    // Floating UI had already put the focus back on the opener, and the row that remains after a
+    // deletion never got it.
+    it('sends the focus to the target a confirmed action names, not to the opener', async () => {
+        const opener = document.createElement('button');
+        const target = document.createElement('button');
+        document.body.append(opener, target);
+        opener.focus();
+        const config = {type: 'confirm', severity: 'warning', title: 't', message: 'm', onConfirm: jest.fn(), returnFocus: () => target};
+        const onClose = jest.fn();
+        const {rerender} = render(<ModalDialog config={config} onClose={onClose}/>);
+
+        fireEvent.click(screen.getByRole('button', {name: 'modal.ok'}));
+        expect(onClose).toHaveBeenCalled();
+        rerender(<ModalDialog config={null} onClose={onClose}/>);
+
+        await waitFor(() => expect(document.activeElement).toBe(target));
+        opener.remove();
+        target.remove();
+    });
+
+    // role={undefined}, spread after Floating UI's props, removed role="dialog" from every other one.
+    it('is a dialog, named by its title, when it does not confirm a destructive action', () => {
+        render(<ModalDialog config={{type: 'prompt', title: 'Rename', message: 'm', onConfirm: jest.fn()}} onClose={jest.fn()}/>);
+        expect(screen.getByRole('dialog', {name: 'Rename'})).toBeTruthy();
     });
 
     it('names the tab list and ties the selected tab to its panel', () => {

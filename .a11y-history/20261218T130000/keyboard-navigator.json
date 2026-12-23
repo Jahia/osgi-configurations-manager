@@ -1,0 +1,78 @@
+{
+  "skill": "keyboard-navigator",
+  "scope": [
+    "src/javascript/osgiConfigManager/App/components/ModuleModal.jsx",
+    "src/javascript/osgiConfigManager/App/components/DiffModal.tsx",
+    "src/javascript/osgiConfigManager/App/components/CfgMetatypePropertyDialog.jsx",
+    "src/javascript/osgiConfigManager/App/components/Dialogs.jsx",
+    "src/javascript/osgiConfigManager/App/components/ArchiveDialogs.jsx",
+    "src/javascript/osgiConfigManager/App/components/CfgEditor.jsx",
+    "src/javascript/osgiConfigManager/App/components/AppChrome.jsx"
+  ],
+  "findings": [
+    {
+      "rule": "KBD-FOCUS-RETURN-001",
+      "wcag": "2.4.3 A",
+      "severity": "minor",
+      "confidence": "medium",
+      "location": "src/javascript/osgiConfigManager/App/components/CfgMetatypePropertyDialog.jsx:114",
+      "summary": "skipReturn() only stops the module's rAF: Floating UI's own returnFocus still focuses Add Property in a microtask, ~100 ms before CfgEditor moves focus to the new row, so the opener is announced first.",
+      "fix": "Focus the new row right after that return, or stop claiming skipReturn prevents the stop on Add Property. The same hop hits the delete path.",
+      "evidence": "Moonstone 2.21.1 FloatingFocusManager cleanup refocuses the recorded opener; CfgEditor focusEntryValue uses setTimeout(..., 100).",
+      "component": "ModuleModal / useReturnFocus"
+    },
+    {
+      "rule": "KBD-MODAL-LEAK-001",
+      "wcag": "2.4.3 A",
+      "severity": "minor",
+      "confidence": "medium",
+      "location": "src/javascript/osgiConfigManager/App/components/ModuleModal.jsx:13",
+      "summary": "[data-live-host] keeps the whole toast host out of inert, so a toast's close button behind an open dialog stays focusable while Floating UI has set aria-hidden on that stack.",
+      "fix": "Walk into [data-live-host] so only the aria-live regions stay out of inert.",
+      "evidence": "inertAround() returns early on element.matches('[data-live-host]'); markOthers spares only [aria-live],[role=\"status\"],output.",
+      "component": "ModuleModal / useInertOutside"
+    },
+    {
+      "rule": "KBD-HOVER-CONTENT-001",
+      "wcag": "1.4.13 AA",
+      "severity": "moderate",
+      "location": "src/javascript/osgiConfigManager/App/components/CfgEditor.jsx:1082",
+      "summary": "The revealed-secret value overlay cannot be hovered: it sits 5px below the value with pointer-events:none, and the wrapper's mouseleave hides it at once. Pre-existing.",
+      "fix": "Do what OverflowPreviewText does: pointer-events auto, delayed hide on mouseleave, cancelled on the overlay's mouseenter.",
+      "evidence": "onMouseLeave={() => setOverlay(null)}; FLOATING_TOOLTIP_STYLE pointerEvents 'none', top: rect.bottom + 5",
+      "component": "CfgEditor secret overlay"
+    },
+    {
+      "rule": "KBD-FOCUS-RETURN-002",
+      "wcag": "2.4.3 A",
+      "severity": "minor",
+      "confidence": "low",
+      "location": "src/javascript/osgiConfigManager/App/components/ModuleModal.jsx:79",
+      "summary": "When document.activeElement is <body> at opening (Safari mouse clicks), useReturnFocus returns nothing and Floating UI may focus an earlier dialog's opener.",
+      "fix": "Let callers pass a fallback return target used when the recorded opener is <body>.",
+      "evidence": "useReturnFocus guard opener !== document.body; Floating UI's stack skips body.",
+      "component": "ModuleModal / useReturnFocus"
+    }
+  ],
+  "passed": [
+    "Tab order in every dialog: body controls, footer Cancel then action, Close last.",
+    "Initial focus on the safe or intended control in every dialog.",
+    "Focus trap guards spared from inert.",
+    "Escape closes every dialog; no listener stops it.",
+    "Focus returns to the opener after Cancel, Escape, X and outside press; the resolver target wins after a confirmed deletion.",
+    "Page behind the dialog inert, restored exactly.",
+    "Enter in the dialog fields calls preventDefault.",
+    "Busy submit buttons use aria-disabled.",
+    "Focusable scroll regions are named with a visible focus ring.",
+    "Focus-visible colour override covers each dialog's data-cy.",
+    "1.4.13: the focusin dismissal never closes a preview on the focus that shows it; OverflowPreviewText stays hoverable, dismissible and persistent.",
+    "2.4.11: no sticky element hides the focus."
+  ],
+  "notes": [
+    "Static analysis against Moonstone 2.21.1; confirm with the local e2e run.",
+    "Pre-existing: the Create dialog tabs have no arrow-key navigation.",
+    "Holding Enter after a dialog closes could reopen it through key repeat.",
+    "Jahia app-shell live regions stay non-inert.",
+    "Switching back to the browser window dismisses a preview under the pointer; acceptable."
+  ]
+}

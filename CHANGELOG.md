@@ -7,7 +7,32 @@ adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
 ## [Unreleased]
 
+### Changed
+
+- **Every dialog of the module is a Moonstone dialog** (#223). **Review Changes** and the
+  **Add Property** search were drawn by the module itself, inside the page; they now open like the
+  other dialogs, over the whole page, so nothing of the page can show above them. They keep their
+  title as name, open on their content, send the focus back to what opened them, and make the
+  page behind them unreachable from the keyboard. The footer buttons read in the order they are
+  shown (Cancel, then the action), and the Close button is larger.
+- **The Add Property search is easier to use with a screen reader.** The field has a visible
+  label and a visible hint, each property is announced by its name, the number of matches is said
+  once the typing stops, and the button says whether it adds a Metatype property or a custom one.
+  Choosing a property puts the focus on its value.
+
 ### Fixed
+
+- **A refused file name or export password is announced.** Validated with Enter, the error was
+  shown under the field but not said by screen readers.
+- **Add Property says when a Metatype property is already in the file**, whatever the case it is
+  typed in, instead of offering to add it again.
+- **Confirmation and prompt dialogs are announced as dialogs.** Only the destructive confirmations
+  had a role; the others were announced as plain content.
+- **After a confirmed row deletion, the focus goes to the row that remains**, not back to the
+  delete button of another row.
+- **A value preview no longer stays over a dialog.** The preview of a long or revealed value, shown
+  while the pointer rests on it, closes when the focus moves, as when a dialog opens from the
+  keyboard.
 
 - **The "Used by" line shows component names and versions as they are.** A name containing `&` or
   `/`, such as `a.B&C/D`, showed as `a.B&amp;C&#x2F;D`: i18next escaped it for HTML and React

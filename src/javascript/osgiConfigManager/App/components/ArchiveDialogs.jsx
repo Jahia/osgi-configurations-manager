@@ -2,17 +2,13 @@ import React from 'react';
 import {
     Button,
     Checkbox,
-    Close,
     Input,
-    Modal,
-    ModalBody,
-    ModalFooter,
-    ModalHeader,
     Typography
 } from '@jahia/moonstone';
 import {useTranslation} from 'react-i18next';
 import {CHROME_TOKENS, VISUALLY_HIDDEN_STYLE} from './AppChrome';
 import {MIN_ARCHIVE_PASSWORD_LENGTH} from '../utils/archiveFile';
+import {ModuleModal, useReturnFocus, useSettledText} from './ModuleModal';
 
 const STACK_STYLE = {display: 'flex', flexDirection: 'column', gap: '16px', minWidth: 0};
 const FIELD_STYLE = {display: 'flex', flexDirection: 'column', gap: '4px', minWidth: 0};
@@ -32,33 +28,6 @@ const SCROLL_LIST_STYLE = {
 const CHECK_ROW_STYLE = {display: 'flex', alignItems: 'flex-start', gap: '8px', padding: '6px 0', minHeight: '24px'};
 const WRAP_STYLE = {overflowWrap: 'anywhere', wordBreak: 'break-word'};
 const DETAILS_STYLE = {margin: '4px 0 0', paddingLeft: '20px', color: CHROME_TOKENS.subtleTextColor};
-const CLOSE_BUTTON_STYLE = {position: 'absolute', top: 'var(--spacing-medium)', right: 'var(--spacing-medium)', zIndex: 1};
-const COUNT_DELAY_MS = 400;
-
-/**
- * The focus goes back to what opened the dialog when it closes: Moonstone's Modal gave it to <body>
- * (WCAG 2.4.3). Read while rendering, before the Modal moves the focus in; restored on the next
- * frame, so that the Enter that closed it does not activate the opener again.
- */
-const useReturnFocus = isOpen => {
-    const openerRef = React.useRef(null);
-    if (isOpen && !openerRef.current && typeof document !== 'undefined') {
-        openerRef.current = document.activeElement;
-    }
-    React.useEffect(() => {
-        if (isOpen) {
-            return;
-        }
-        const opener = openerRef.current;
-        openerRef.current = null;
-        window.requestAnimationFrame(() => {
-            if (opener && opener !== document.body && opener.isConnected && typeof opener.focus === 'function'
-                && (!document.activeElement || document.activeElement === document.body)) {
-                opener.focus();
-            }
-        });
-    }, [isOpen]);
-};
 
 /**
  * Moves the focus once the render that shows an error is done: focusing before it, the Modal's own
@@ -72,23 +41,6 @@ const useFocusAfterRender = () => {
     return React.useCallback(getElement => setRequest({getElement}), []);
 };
 
-/**
- * A count said a moment after the last change, not at every click (WCAG 4.1.3), and only once the
- * user changed something: said at opening, it cut off the dialog's own name.
- */
-const useSettledText = (text, isActive) => {
-    const [settled, setSettled] = React.useState('');
-    React.useEffect(() => {
-        if (!isActive) {
-            setSettled('');
-            return undefined;
-        }
-        const timer = window.setTimeout(() => setSettled(text), COUNT_DELAY_MS);
-        return () => window.clearTimeout(timer);
-    }, [text, isActive]);
-    return settled;
-};
-
 /** A visible progress line, also announced: the button keeps its name while it works. */
 const BusyStatus = ({text}) => (
     <div role="status">
@@ -96,36 +48,18 @@ const BusyStatus = ({text}) => (
     </div>
 );
 
-const DialogFrame = ({dataCy, titleId, describedBy, title, children, footer, onClose}) => {
-    const {t} = useTranslation('osgi-configurations-manager');
-    return (
-        <Modal
-            data-cy={dataCy}
-            // Named by its title only: Moonstone names the dialog by its whole content otherwise.
-            aria-labelledby={titleId}
-            aria-describedby={describedBy}
-            isOpen
-            size="large"
-            onOpenChange={open => {
-                if (!open) {
-                    onClose();
-                }
-            }}
-        >
-            <>
-                <div style={{position: 'relative'}}>
-                    <ModalHeader title={<span id={titleId}>{title}</span>}/>
-                </div>
-                <ModalBody>{children}</ModalBody>
-                <ModalFooter>{footer}</ModalFooter>
-                {/* Last in the DOM, drawn top right: the dialog's first control is its content. */}
-                <div style={CLOSE_BUTTON_STYLE} data-cy={`${dataCy}-close`}>
-                    <Button aria-label={t('modal.close')} icon={<Close/>} size="small" variant="ghost" onClick={onClose}/>
-                </div>
-            </>
-        </Modal>
-    );
-};
+const DialogFrame = ({dataCy, titleId, describedBy, title, children, footer, onClose}) => (
+    <ModuleModal
+        dataCy={dataCy}
+        titleId={titleId}
+        describedBy={describedBy}
+        title={title}
+        footer={footer}
+        onClose={onClose}
+    >
+        {children}
+    </ModuleModal>
+);
 
 const FieldError = ({id, children}) => (
     <Typography id={id} variant="caption" style={ERROR_STYLE}>
@@ -374,7 +308,9 @@ export const ExportArchiveDialog = ({isOpen, files, onClose, onExport}) => {
                             }
                         }}
                     />
-                    {errors.password && <FieldError id={passwordErrorId}>{errors.password}</FieldError>}
+                    {/* Mounted before its text: Enter in this field left the focus on it, so the
+                        error was not said (WCAG 4.1.3). */}
+                    <div role="alert">{errors.password && <FieldError id={passwordErrorId}>{errors.password}</FieldError>}</div>
                 </div>
 
                 <div style={FIELD_STYLE}>
@@ -400,7 +336,9 @@ export const ExportArchiveDialog = ({isOpen, files, onClose, onExport}) => {
                             }
                         }}
                     />
-                    {errors.confirm && <FieldError id={confirmErrorId}>{errors.confirm}</FieldError>}
+                    {/* Mounted before its text: Enter in this field left the focus on it, so the
+                        error was not said (WCAG 4.1.3). */}
+                    <div role="alert">{errors.confirm && <FieldError id={confirmErrorId}>{errors.confirm}</FieldError>}</div>
                 </div>
 
                 <BusyStatus text={isExporting ? t('archive.export.exporting') : ''}/>

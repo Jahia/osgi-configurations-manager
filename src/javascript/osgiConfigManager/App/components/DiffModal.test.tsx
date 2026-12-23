@@ -1,5 +1,5 @@
 import React from 'react';
-import { render, screen, fireEvent } from '@testing-library/react';
+import { render, screen, fireEvent, waitFor } from '@testing-library/react';
 import { DiffModal } from './DiffModal';
 
 jest.mock('react-i18next', () => ({
@@ -45,7 +45,7 @@ describe('DiffModal accessibility', () => {
         expect(added.textContent).toBe('+modal.diff.added a = 2');
     });
 
-    it('makes the page behind it inert while open, and gives the focus back on close', () => {
+    it('makes the page behind it inert while open, and gives the focus back on close', async () => {
         const opener = document.createElement('button');
         const behind = document.createElement('div');
         document.body.append(opener, behind);
@@ -57,17 +57,26 @@ describe('DiffModal accessibility', () => {
 
         rerender(<DiffModal isOpen={false} {...baseProps} />);
         expect(behind.hasAttribute('inert')).toBe(false);
-        expect(document.activeElement).toBe(opener);
+        await waitFor(() => expect(document.activeElement).toBe(opener));
         opener.remove();
         behind.remove();
     });
 
-    it('moves focus inside the dialog when it opens', () => {
-        render(<DiffModal isOpen={true} {...baseProps} />);
+    // It opens on the changes, not on Show secrets (one Enter from revealing them) nor on Close.
+    it('opens on the changes', async () => {
+        render(<DiffModal isOpen={true} {...baseProps} originalContent={'password = a\n'} newContent={'password = b\n'} />);
 
-        // Guards the focus trap itself, not just the attributes: if the container ref never
-        // attached, focus would stay on <body> and Tab would escape the dialog silently.
-        expect(screen.getByRole('dialog').contains(document.activeElement)).toBe(true);
+        const changes = screen.getByRole('region', { name: 'modal.diff.changes' });
+        await waitFor(() => expect(document.activeElement).toBe(changes));
+    });
+
+    // Moonstone's footer is row-reverse: the buttons come in the order they are seen, Cancel then Save.
+    it('reads its footer buttons in the order they are drawn', () => {
+        render(<DiffModal isOpen={true} {...baseProps} />);
+        const footer = screen.getByRole('button', { name: 'app.save' }).closest('footer') as HTMLElement;
+        expect(footer.style.flexDirection).toBe('row');
+        const names = Array.from(footer.querySelectorAll('button')).map(button => button.textContent);
+        expect(names).toEqual(['modal.cancel', 'app.save']);
     });
 
     it('closes on Escape', () => {
