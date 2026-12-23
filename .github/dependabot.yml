@@ -67,6 +67,14 @@ updates:
       # ships both entry points and did NOT fix it — the subpath is simply not shared. The classic
       # runtime removes the cause, and babel-config.test.js keeps it that way.
 
+      # webpack 5.114 minifies with its own new minifier, which breaks Monaco in the bundle: the
+      # build and CI pass, then the app never loads ("Cannot read properties of undefined (reading
+      # 'getJSONSchema')"). The same build without minification works. Several bugs of that minifier
+      # produced wrong code silently (webpack/webpack#24363, #24375). Seen with 5.114.1: lift this once
+      # a later release passes the local e2e suite. tests/ is not held: it minifies nothing.
+      - dependency-name: "webpack"
+        versions: [">=5.114"]
+
       # ESLint 9 made flat config the default and 10 removed .eslintrc support entirely
       # ("ESLint couldn't find an eslint.config.* file"). This project lints with .eslintrc.json,
       # and @jahia/eslint-config still ships eslintrc-style rules. Lift once that config offers a
