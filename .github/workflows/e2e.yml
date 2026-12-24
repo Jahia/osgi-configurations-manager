@@ -26,7 +26,7 @@ jobs:
           cache: maven
 
       # Node 22, not the 20.9.0 that ci.yml uses. That pin mirrors <nodeVersion> in pom.xml so
-      # the module's webpack build and its Jest run agree, and it stays correct there — the
+      # the module's Vite build and its Vitest run agree, and it stays correct there — the
       # bundle is still built by frontend-maven-plugin with its own pinned node, below.
       # tests/ is a separate project with its own manifest, and its dependencies need newer:
       # @babel/core 8 declares engines ^22.18.0 || >=24.11.0, so installing it under 20.9.0
@@ -55,10 +55,9 @@ jobs:
           # GITHUB_TOKEN only reaches packages that grant this repository access, which it
           # does not — so that route needed an org-level grant or a long-lived PAT.
           # A release rather than a moving -SNAPSHOT, so a run is reproducible. The module
-          # supports 8.2.2.3 and later (the jahia-modules parent in pom.xml); the oldest one is
-          # tested locally with JAHIA_IMAGE=jahia/jahia-ee:8.2.2.3 and
-          # MANIFEST=provisioning-manifest-jahia-8.2.2.yml (see tests/README.md).
-          JAHIA_IMAGE: jahia/jahia-ee:8.2.3.2
+          # requires Jahia 8.2.3.11 or later (the jahia-modules parent in pom.xml), so this
+          # image must be 8.2.3.11 or later too.
+          JAHIA_IMAGE: jahia/jahia-ee:8.2.3.12
           SUPER_USER_PASSWORD: root1234
         run: |
           if [ -z "$JAHIA_LICENSE" ]; then
@@ -91,8 +90,12 @@ jobs:
       # With install scripts on purpose (Sonar githubactions:S6505, reviewed): cypress downloads its
       # binary in its postinstall script, and the suite cannot run without it. This is Yarn 1, from the
       # committed lockfile (--frozen-lockfile), so only the pinned packages' scripts run.
+      # YARN_IGNORE_PATH keeps Yarn 1 here: without it, it hands over to the Yarn 4 of the module
+      # (yarnPath of the root .yarnrc.yml), which cannot install from this Yarn 1 lockfile unchanged.
       - name: Install test dependencies
         working-directory: tests
+        env:
+          YARN_IGNORE_PATH: 1
         run: yarn install --frozen-lockfile
 
       # env.run.sh provisions the staged bundle, asserts the module is actually installed,
@@ -117,7 +120,7 @@ jobs:
         if: failure()
         working-directory: tests
         env:
-          JAHIA_IMAGE: jahia/jahia-ee:8.2.3.2
+          JAHIA_IMAGE: jahia/jahia-ee:8.2.3.12
         run: |
           source ./set-env.sh
           docker compose logs --tail 400 jahia

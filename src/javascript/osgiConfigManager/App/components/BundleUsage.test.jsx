@@ -1,17 +1,18 @@
+import { vi } from 'vitest';
 import React from 'react';
 import {render, screen, waitFor} from '@testing-library/react';
 import {BundleUsage} from './BundleUsage';
 import {osgiService} from '../api/osgiService';
 
-jest.mock('react-i18next', () => ({
+vi.mock('react-i18next', () => ({
     useTranslation: () => ({
         // The interpolation settings are not text: only the values are spelled out.
         t: (key, {interpolation: _interpolation, ...values} = {}) => (Object.keys(values).length ? `${key}:${Object.values(values).join(':')}` : key)
     })
 }));
 
-jest.mock('../api/osgiService', () => ({
-    osgiService: {getBundleUsage: jest.fn()}
+vi.mock('../api/osgiService', () => ({
+    osgiService: {getBundleUsage: vi.fn()}
 }));
 
 const MAIL_BUNDLE = {
@@ -26,7 +27,7 @@ const MAIL_BUNDLE = {
 };
 
 describe('BundleUsage', () => {
-    beforeEach(() => osgiService.getBundleUsage.mockReset());
+    beforeEach(() => { osgiService.getBundleUsage.mockReset(); });
 
     it('lists each bundle with its version and how it uses the configuration', async () => {
         osgiService.getBundleUsage.mockResolvedValue([

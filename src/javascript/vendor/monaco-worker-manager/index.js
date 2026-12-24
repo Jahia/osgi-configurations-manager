@@ -5,7 +5,7 @@
  */
 
 // Replaces monaco-worker-manager 2.0.1 (unmaintained since 2022), which monaco-yaml uses to run
-// its language service in a web worker. webpack.config.js aliases the package to this folder.
+// its language service in a web worker. vite.config.js aliases the package to this folder.
 //
 // Monaco 0.55 changed monaco.editor.createWebWorker: it now takes the Worker itself
 // ({worker, host, keepIdleModels}) instead of {label, moduleId, createData}. Called the old way it

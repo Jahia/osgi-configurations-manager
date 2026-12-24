@@ -1,3 +1,4 @@
+import { vi } from 'vitest';
 import { osgiService } from './osgiService';
 
 // Locks the request every osgiService method sends: one POST to /modules/graphql, carrying the
@@ -5,7 +6,7 @@ import { osgiService } from './osgiService';
 // its CSRF defence), an operation under the single osgiConfigManager namespace, and variables
 // rather than values spliced into the query text.
 
-global.fetch = jest.fn();
+global.fetch = vi.fn();
 
 const okGraphQL = (osgiConfigManager = {}) => ({
     ok: true,

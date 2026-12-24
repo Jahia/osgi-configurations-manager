@@ -1,3 +1,4 @@
+import { vi } from 'vitest';
 import React from 'react';
 import { render } from '@testing-library/react';
 import { ConfigStateBadge } from './ConfigStateBadge';
@@ -5,13 +6,13 @@ import { ConfigStateBadge } from './ConfigStateBadge';
 // S37-NEW (G19): the badge renders through stable i18n keys (never hardcoded English), so the
 // 6-language claim is structurally verifiable. We spy on `t` and assert the exact keys requested.
 
-const mockT = jest.fn(key => key);
-jest.mock('react-i18next', () => ({
+const mockT = vi.fn(key => key);
+vi.mock('react-i18next', () => ({
     useTranslation: () => ({ t: (...args) => mockT(...args) })
 }));
 
 describe('ConfigStateBadge — i18n key usage', () => {
-    beforeEach(() => mockT.mockClear());
+    beforeEach(() => { mockT.mockClear(); });
 
     it('MODULE uses the module label + tooltip keys', () => {
         render(<ConfigStateBadge state="MODULE" />);

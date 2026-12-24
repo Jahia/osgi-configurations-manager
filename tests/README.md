@@ -67,11 +67,12 @@ source set-env.sh
 | Variable | Why you need it |
 |---|---|
 | `JAHIA_LICENSE_FILE` | Path to a Jahia EE licence XML. Both `run-e2e-*.sh` wrappers fall back to a hardcoded path that only exists on the original author's machine, so set this. A 30-day demo licence is enough. |
-| `JAHIA_IMAGE` | Jahia image to run. The CI workflow uses the public `jahia/jahia-ee:8.2.3.2`; override it to test against another version. |
+| `JAHIA_IMAGE` | Jahia image to run. The CI workflow uses the public `jahia/jahia-ee:8.2.3.12`; override it to test against another version. |
 
-## Running on the oldest supported Jahia (8.2.2.x)
+## Running on Jahia 8.2.2.x (no longer supported)
 
-The module supports Jahia 8.2.2.3 and later. Jahia 8.2.2.x ships jcontent 3.2.0 while the module
+The module now requires Jahia 8.2.3.11 or later, so Jahia does not start it on 8.2.2.x. This lane is
+kept for reference only. Jahia 8.2.2.x ships jcontent 3.2.0 while the module
 requires 3.5.0, so use the manifest that upgrades it:
 
 ```bash

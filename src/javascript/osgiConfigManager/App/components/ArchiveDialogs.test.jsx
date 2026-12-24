@@ -1,8 +1,9 @@
+import { vi } from 'vitest';
 import React from 'react';
 import {render, screen, fireEvent, act, waitFor} from '@testing-library/react';
 import {ExportArchiveDialog, ImportArchiveDialog} from './ArchiveDialogs';
 
-jest.mock('react-i18next', () => ({
+vi.mock('react-i18next', () => ({
     useTranslation: () => ({
         t: (key, options) => {
             if (!options) {
@@ -39,8 +40,8 @@ const flush = async () => {
 };
 
 describe('ExportArchiveDialog', () => {
-    const renderExport = async (onExport = jest.fn().mockResolvedValue(undefined)) => {
-        render(<ExportArchiveDialog isOpen files={FILES} onClose={jest.fn()} onExport={onExport}/>);
+    const renderExport = async (onExport = vi.fn().mockResolvedValue(undefined)) => {
+        render(<ExportArchiveDialog isOpen files={FILES} onClose={vi.fn()} onExport={onExport}/>);
         await settleOpening('archive-export-filter');
         return onExport;
     };
@@ -104,7 +105,7 @@ describe('ExportArchiveDialog', () => {
     });
 
     it('shows a server error in an alert and keeps what was typed', async () => {
-        await renderExport(jest.fn().mockRejectedValue(new Error('Export denied')));
+        await renderExport(vi.fn().mockRejectedValue(new Error('Export denied')));
         fireEvent.click(screen.getByRole('checkbox', {name: 'org.a.cfg'}));
         fireEvent.change(screen.getByLabelText('archive.password.label archive.required'), {target: {value: 'a-long-password'}});
         fireEvent.change(screen.getByLabelText('archive.password.confirmLabel archive.required'), {target: {value: 'a-long-password'}});
@@ -116,18 +117,18 @@ describe('ExportArchiveDialog', () => {
     });
 
     it('announces the count after a pause, and not at opening', async () => {
-        jest.useFakeTimers();
+        vi.useFakeTimers();
         try {
-            render(<ExportArchiveDialog isOpen files={FILES} onClose={jest.fn()} onExport={jest.fn()}/>);
+            render(<ExportArchiveDialog isOpen files={FILES} onClose={vi.fn()} onExport={vi.fn()}/>);
             const status = screen.getAllByRole('status')[0];
-            act(() => jest.advanceTimersByTime(1000));
+            act(() => vi.advanceTimersByTime(1000));
             expect(status).toHaveTextContent('', {normalizeWhitespace: true});
             expect(status.textContent).toBe('');
             fireEvent.click(screen.getByRole('checkbox', {name: 'org.a.cfg'}));
-            act(() => jest.advanceTimersByTime(400));
+            act(() => vi.advanceTimersByTime(400));
             expect(status).toHaveTextContent('archive.export.listCount:3:1:3');
         } finally {
-            jest.useRealTimers();
+            vi.useRealTimers();
         }
     });
 });
@@ -160,8 +161,8 @@ const PREVIEW = {
 describe('ImportArchiveDialog', () => {
     const ARCHIVE = {fileName: 'export.ocmx', base64: 'QUJD'};
 
-    const renderImport = async ({onPreview = jest.fn().mockResolvedValue(PREVIEW), onImport = jest.fn()} = {}) => {
-        render(<ImportArchiveDialog archive={ARCHIVE} onClose={jest.fn()} onPreview={onPreview} onImport={onImport}/>);
+    const renderImport = async ({onPreview = vi.fn().mockResolvedValue(PREVIEW), onImport = vi.fn()} = {}) => {
+        render(<ImportArchiveDialog archive={ARCHIVE} onClose={vi.fn()} onPreview={onPreview} onImport={onImport}/>);
         await settleOpening('archive-import-password');
         return {onPreview, onImport};
     };
@@ -173,7 +174,7 @@ describe('ImportArchiveDialog', () => {
     };
 
     it('asks the password first, and shows a wrong one on its field', async () => {
-        await renderImport({onPreview: jest.fn().mockRejectedValue(new Error('The password is not correct, or the archive is damaged. Check the password and try again.'))});
+        await renderImport({onPreview: vi.fn().mockRejectedValue(new Error('The password is not correct, or the archive is damaged. Check the password and try again.'))});
         expect(screen.getByRole('dialog', {name: 'archive.import.title'})).toHaveAccessibleDescription('archive.import.intro:export.ocmx');
 
         await checkWith('wrong-one');
@@ -216,7 +217,7 @@ describe('ImportArchiveDialog', () => {
     });
 
     it('imports the chosen files, then shows the result', async () => {
-        const onImport = jest.fn().mockResolvedValue({imported: ['org.a.cfg'], failed: []});
+        const onImport = vi.fn().mockResolvedValue({imported: ['org.a.cfg'], failed: []});
         await renderImport({onImport});
         await checkWith('the-right-password');
         fireEvent.click(screen.getByRole('checkbox', {name: 'org.b.cfg'}));
@@ -246,7 +247,7 @@ describe('ImportArchiveDialog', () => {
     });
 
     it('lists the files that failed', async () => {
-        await renderImport({onImport: jest.fn().mockResolvedValue({imported: [], failed: [{name: 'org.a.cfg', error: 'Import denied'}]})});
+        await renderImport({onImport: vi.fn().mockResolvedValue({imported: [], failed: [{name: 'org.a.cfg', error: 'Import denied'}]})});
         await checkWith('the-right-password');
         fireEvent.click(screen.getByRole('button', {name: 'archive.import.confirm:2'}));
         await flush();

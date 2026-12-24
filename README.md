@@ -437,7 +437,9 @@ this manager runs.
 
 ## Requirements
 
-- **Jahia 8.2.2.3 or later** in the 8.2 line. The suite is run on 8.2.2.3 and 8.2.3.2.
+- **Jahia 8.2.3.11 or later** in the 8.2 line.
+- **app-shell 4.1 or later.** The user interface is a Vite build that registers in app-shell 4.1;
+  the module declares `app-shell=4.1` in `jahia-depends`.
 - **jcontent 3.5.0 or later.** Jahia 8.2.2.x ships jcontent 3.2.0, so upgrade jcontent first
   (from the Jahia store); jcontent 3.5.0 to 3.8.x only need Jahia 8.2.1. The module declares
   this dependency, so Jahia does not start it while an older jcontent is installed: the user
