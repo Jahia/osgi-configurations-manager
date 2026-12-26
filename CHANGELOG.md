@@ -32,6 +32,7 @@ adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
 ### Fixed
 
+- **The menu entry of the module has an icon** in the server administration.
 - **A refused file name or export password is announced.** Validated with Enter, the error was
   shown under the field but not said by screen readers.
 - **Add Property says when a Metatype property is already in the file**, whatever the case it is
