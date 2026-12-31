@@ -6,13 +6,13 @@
         "@apollo/client": "^4.3.12",
         "@babel/core": "^8.1.9",
         "@babel/preset-env": "^8.1.5",
-        "@cypress/code-coverage": "^4.1.2",
+        "@cypress/code-coverage": "^4.1.4",
         "@cypress/webpack-preprocessor": "^8.0.0",
         "@faker-js/faker": "^10.6.0",
         "@jahia/cypress": "^8.11.0",
         "@jahia/eslint-config": "^2.1.2",
-        "@typescript-eslint/eslint-plugin": "^8.76.0",
-        "@typescript-eslint/parser": "^8.76.0",
+        "@typescript-eslint/eslint-plugin": "^8.77.0",
+        "@typescript-eslint/parser": "^8.77.0",
         "babel-loader": "^10.1.1",
         "babel-plugin-istanbul": "^8.0.0",
         "compare-versions": "^6.1.1",
@@ -47,7 +47,7 @@
         "source-map-support": "^0.5.20",
         "supports-color": "^11.0.0",
         "typescript": "^6.0.3",
-        "webpack": "5.114.1"
+        "webpack": "5.114.4"
     },
     "scripts": {
         "e2e:ci": "cypress run",
